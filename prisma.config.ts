@@ -9,6 +9,8 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: process.env.DATABASE_URL ?? "postgresql://placeholder:placeholder@localhost:5432/freshcatch",
+    // The Prisma CLI (migrate, seed) uses DIRECT_DATABASE_URL when set (a non-pooled Neon connection),
+    // otherwise DATABASE_URL. The running app always uses the pooled DATABASE_URL (src/backend/db/client.ts).
+    url: process.env.DIRECT_DATABASE_URL ?? process.env.DATABASE_URL ?? "postgresql://placeholder:placeholder@localhost:5432/freshcatch",
   },
 });
