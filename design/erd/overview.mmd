@@ -1,0 +1,86 @@
+erDiagram
+  User {
+  }
+  Address {
+  }
+  DarkStore {
+  }
+  StoreAssignment {
+  }
+  SlotTemplate {
+  }
+  SlotInstance {
+  }
+  Product {
+  }
+  ProductTag {
+  }
+  ProductCut {
+  }
+  Batch {
+  }
+  StockMovement {
+  }
+  StoreDay {
+  }
+  TopUpMarker {
+  }
+  Cart {
+  }
+  CartItem {
+  }
+  Order {
+  }
+  OrderItem {
+  }
+  OrderEvent {
+  }
+  Payment {
+  }
+  Credit {
+  }
+  FaqItem {
+  }
+  SupportTicket {
+  }
+  TicketMessage {
+  }
+  ChatSession {
+  }
+  ChatMessage {
+  }
+  AppSetting {
+  }
+  AuditLog {
+  }
+  User ||--o{ Address : "userId"
+  User ||--o{ StoreAssignment : "userId"
+  DarkStore ||--o{ StoreAssignment : "darkStoreId"
+  DarkStore ||--o{ SlotTemplate : "darkStoreId"
+  SlotTemplate ||--o{ SlotInstance : "templateId"
+  Product ||--o{ ProductTag : "productId"
+  Product ||--o{ ProductCut : "productId"
+  DarkStore ||--o{ Batch : "darkStoreId"
+  Product ||--o{ Batch : "productId"
+  Batch ||--o{ StockMovement : "batchId"
+  DarkStore ||--o{ StoreDay : "darkStoreId"
+  DarkStore ||--o{ TopUpMarker : "darkStoreId"
+  Product ||--o{ TopUpMarker : "productId"
+  User ||--o| Cart : "userId"
+  Cart ||--o{ CartItem : "cartId"
+  ProductCut ||--o{ CartItem : "productCutId"
+  User ||--o{ Order : "userId"
+  DarkStore ||--o{ Order : "darkStoreId"
+  Address ||--o{ Order : "addressId"
+  SlotInstance ||--o{ Order : "slotInstanceId"
+  Order ||--o{ OrderItem : "orderId"
+  ProductCut ||--o{ OrderItem : "productCutId"
+  Order ||--o{ OrderEvent : "orderId"
+  Order ||--o{ Payment : "orderId"
+  Order ||--o{ Credit : "orderId"
+  OrderItem |o--o{ Credit : "orderItemId"
+  User |o--o{ SupportTicket : "userId"
+  Order |o--o{ SupportTicket : "orderId"
+  SupportTicket ||--o{ TicketMessage : "ticketId"
+  User |o--o{ ChatSession : "userId"
+  ChatSession ||--o{ ChatMessage : "sessionId"

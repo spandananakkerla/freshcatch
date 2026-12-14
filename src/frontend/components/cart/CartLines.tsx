@@ -1,0 +1,67 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { CartLine } from "@/shared/types/cart";
+import { MAX_QTY_PER_LINE } from "@/shared/rules/limits";
+import { formatRupees, formatWeight } from "@/shared/format";
+import ProductIcon, { kindForCategory } from "@/frontend/components/ui/ProductIcon";
+
+const ISSUE_TEXT: Record<NonNullable<CartLine["issue"]>, string> = {
+  UNAVAILABLE: "No longer available. Remove it to continue.",
+  SOLD_OUT: "Sold out at your store today. Remove it to continue.",
+  NOT_ENOUGH: "Not enough stock for this quantity. Reduce it or remove it.",
+};
+
+export default function CartLines({ lines, cleaningFeePaise }: { lines: CartLine[]; cleaningFeePaise: number }) {
+  const router = useRouter();
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function call(method: "PATCH" | "DELETE", body: object, id: number) {
+    setBusyId(id);
+    setError(null);
+    try {
+      const res = await fetch("/api/cart", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!res.ok) setError((await res.json().catch(() => ({}))).error ?? "That change could not be saved.");
+      router.refresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div>
+      <div role="alert" aria-live="assertive">{error && <p className="status error">{error}</p>}</div>
+      <ul className="card" style={{ overflow: "hidden" }}>
+        {lines.map((l) => (
+          <li key={l.id} className="cartrow" aria-busy={busyId === l.id}>
+            <span className="ib"><ProductIcon kind={kindForCategory(l.category)} mode="line" size={30} /></span>
+            <div className="cr-main">
+              <b><Link href={`/products/${l.slug}`}>{l.name}</Link></b>
+              <span className="muted">{l.cutName} · {formatWeight(l.netG)} · {formatRupees(l.pricePerKgPaise)}/kg</span>
+              {l.category === "FISH" && (
+                <label className="cr-clean">
+                  <input className="ck2" type="checkbox" checked={l.cleaning} disabled={busyId === l.id} onChange={(e) => call("PATCH", { itemId: l.id, cleaning: e.target.checked }, l.id)} />
+                  Clean and scale <b>+{formatRupees(cleaningFeePaise)} per pack</b>
+                </label>
+              )}
+              {l.issue && <p className="status error" role="status" style={{ margin: "6px 0 0" }}>{ISSUE_TEXT[l.issue]}</p>}
+            </div>
+            <div className="cr-qty" role="group" aria-label={`Quantity for ${l.name}`}>
+              <button type="button" className="qbtn" aria-label={`Decrease packs of ${l.name}`} disabled={busyId === l.id || l.qty <= 1} onClick={() => call("PATCH", { itemId: l.id, qty: l.qty - 1 }, l.id)}>−</button>
+              <span aria-live="polite" aria-label={`${l.qty} packs`}>{l.qty}</span>
+              <button type="button" className="qbtn" aria-label={`Increase packs of ${l.name}`} disabled={busyId === l.id || l.qty >= MAX_QTY_PER_LINE} onClick={() => call("PATCH", { itemId: l.id, qty: l.qty + 1 }, l.id)}>+</button>
+            </div>
+            <div className="cr-price">
+              <b>{formatRupees(l.weightPaise + l.cleaningPaise)}</b>
+              {l.cleaning && <small className="muted">incl. cleaning {formatRupees(l.cleaningPaise)}</small>}
+              <button type="button" className="linkbtn" disabled={busyId === l.id} onClick={() => call("DELETE", { itemId: l.id }, l.id)}>Remove<span className="visually-hidden"> {l.name}</span></button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

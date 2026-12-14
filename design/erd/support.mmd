@@ -1,0 +1,51 @@
+erDiagram
+  FaqItem {
+    Int id PK
+    String category
+    String question
+    String answer
+    Int sortOrder
+    Boolean published
+  }
+  SupportTicket {
+    Int id PK
+    Int userId FK "optional"
+    Int orderId FK "optional"
+    TicketCategory category
+    TicketPriority priority
+    String summary
+    String details
+    TicketStatus status
+    TicketSource source
+    DateTime createdAt
+  }
+  TicketMessage {
+    Int id PK
+    Int ticketId FK
+    MessageAuthor author
+    String body
+    DateTime createdAt
+  }
+  ChatSession {
+    Int id PK
+    Int userId FK "optional"
+    DateTime createdAt
+  }
+  ChatMessage {
+    Int id PK
+    Int sessionId FK
+    ChatRole role
+    String text
+    Json citations "optional"
+    Json toolCalls "optional"
+    DateTime createdAt
+  }
+  User {
+  }
+  Order {
+  }
+  User |o--o{ SupportTicket : "userId"
+  Order |o--o{ SupportTicket : "orderId"
+  SupportTicket ||--o{ TicketMessage : "ticketId"
+  User |o--o{ ChatSession : "userId"
+  ChatSession ||--o{ ChatMessage : "sessionId"

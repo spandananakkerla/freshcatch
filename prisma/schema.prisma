@@ -1,0 +1,569 @@
+// FreshCatch database schema. Source of truth for tables: PLAN.md section 1.
+// Money is stored in integer paise, weights in integer grams. Times are UTC.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enums ----------
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum Category {
+  CHICKEN
+  MUTTON
+  FISH
+  PRAWNS
+}
+
+enum Cut {
+  WHOLE
+  CURRY_CUT
+  BONELESS
+  WHOLE_SKIN_ON
+  WHOLE_SKIN_OFF
+}
+
+enum Tag {
+  BIRYANI
+  CURRY
+  GRILL_BBQ
+  HIGH_PROTEIN_KETO
+}
+
+enum StockMovementType {
+  RECEIVE
+  RESERVE
+  RELEASE
+  CONSUME
+  WASTE
+  ADJUST
+}
+
+enum OrderStatus {
+  PLACED
+  CONFIRMED
+  PACKING
+  PACKED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum EventSource {
+  STAFF
+  SYSTEM
+  DEMO_SIM
+}
+
+enum PaymentMethod {
+  CARD
+  WALLET
+  NETBANKING
+  COD
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  COLLECTED
+  REFUNDED
+}
+
+enum CreditReason {
+  UNDER_PACK
+  OTHER
+}
+
+enum ProblemReason {
+  SPOILED
+  SHORT_STOCK
+  OTHER
+}
+
+enum TicketCategory {
+  ORDER_ISSUE
+  QUALITY
+  MISSING_OR_SHORT_ITEM
+  DELIVERY
+  PAYMENT
+  WEBSITE_PROBLEM
+  UNANSWERED_QUESTION
+  OTHER
+}
+
+enum TicketPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketSource {
+  AGENT
+  AGENT_FALLBACK
+  USER
+  BUTCHER_STATION
+}
+
+enum MessageAuthor {
+  USER
+  AGENT_BOT
+  STAFF
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+  SYSTEM_NOTE
+}
+
+// ---------- Accounts ----------
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  role         Role     @default(CUSTOMER)
+  createdAt    DateTime @default(now())
+
+  addresses    Address[]
+  cart         Cart?
+  orders       Order[]
+  tickets      SupportTicket[]
+  chatSessions ChatSession[]
+  storeAccess  StoreAssignment[]
+}
+
+model Address {
+  id        Int     @id @default(autoincrement())
+  userId    Int
+  label     String  @default("Home")
+  line1     String
+  area      String?
+  city      String
+  pincode   String
+  lat       Float?
+  lng       Float?
+  isDefault Boolean @default(false)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@index([userId])
+}
+
+// ---------- Stores and slots ----------
+
+model DarkStore {
+  id                 Int      @id @default(autoincrement())
+  name               String // "FreshCatch - <City>"
+  city               String
+  address            String
+  lat                Float
+  lng                Float
+  serviceRadiusKm    Float    @default(5)
+  openTime           String   @default("07:00") // HH:MM, Asia/Kolkata
+  closeTime          String   @default("21:00")
+  deliveryFeePaise   Int      @default(2900)
+  minOrderPaise      Int      @default(19900)
+  dailyStockTemplate Json // { "<productSlug>": grossGrams }
+  theme              String? // store-level theme override (D-068); null = use the global theme
+  isDemoGenerated    Boolean  @default(false)
+  active             Boolean  @default(true)
+  createdAt          DateTime @default(now())
+
+  batches       Batch[]
+  slotTemplates SlotTemplate[]
+  orders        Order[]
+  storeDays     StoreDay[]
+  topUps        TopUpMarker[]
+  admins        StoreAssignment[]
+
+  @@index([city])
+}
+
+/// Which stores an admin may manage. Stock, slots and orders are limited to these stores; the catalogue is shared (D-061).
+model StoreAssignment {
+  id          Int @id @default(autoincrement())
+  userId      Int
+  darkStoreId Int
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  darkStore DarkStore @relation(fields: [darkStoreId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, darkStoreId])
+}
+
+model SlotTemplate {
+  id            Int    @id @default(autoincrement())
+  darkStoreId   Int
+  startTime     String // HH:MM
+  endTime       String // HH:MM
+  cutoffMinutes Int    @default(120)
+  capacity      Int    @default(10)
+
+  darkStore DarkStore      @relation(fields: [darkStoreId], references: [id], onDelete: Cascade)
+  instances SlotInstance[]
+
+  @@unique([darkStoreId, startTime])
+}
+
+model SlotInstance {
+  id          Int      @id @default(autoincrement())
+  templateId  Int
+  date        DateTime @db.Date
+  bookedCount Int      @default(0)
+  capacity    Int // copied from template at creation; admin may override per slot
+
+  template SlotTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  orders   Order[]
+
+  @@unique([templateId, date])
+}
+
+// ---------- Catalogue ----------
+
+model Product {
+  id          Int      @id @default(autoincrement())
+  slug        String   @unique
+  name        String
+  category    Category
+  description String
+  imageUrl    String?
+  imageAlt    String?
+  active      Boolean  @default(true)
+
+  tags    ProductTag[]
+  cuts    ProductCut[]
+  batches Batch[]
+  topUps  TopUpMarker[]
+
+  @@index([category])
+}
+
+model ProductTag {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  tag       Tag
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, tag])
+}
+
+model ProductCut {
+  id                  Int     @id @default(autoincrement())
+  productId           Int
+  cut                 Cut
+  pricePerKgPaise     Int
+  yieldPercent        Int // net as percent of gross, 1..100
+  toleranceUnderPct   Float   @default(2)
+  toleranceOverPct    Float   @default(5)
+  servesPer500gMin    Int     @default(2)
+  servesPer500gMax    Int     @default(3)
+  piecesPer500gApprox Int?
+  active              Boolean @default(true)
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@unique([productId, cut])
+}
+
+// ---------- Inventory ----------
+
+model Batch {
+  id            Int       @id @default(autoincrement())
+  darkStoreId   Int
+  productId     Int
+  receivedOn    DateTime  @db.Date
+  expiresOn     DateTime  @db.Date
+  grossReceived Int // grams
+  onHandG       Int // grams
+  reservedG     Int       @default(0) // grams
+  supplier      String?
+  lotCode       String?
+  landedAt      DateTime? // when the batch landed at the store (shown on the board)
+  origin        String? // where it came from (shown on the board)
+  createdAt     DateTime  @default(now())
+
+  darkStore DarkStore       @relation(fields: [darkStoreId], references: [id], onDelete: Cascade)
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  movements StockMovement[]
+
+  // CHECK constraints (0 <= reserved <= on_hand) are added in the migration SQL.
+  @@index([darkStoreId, productId, expiresOn])
+}
+
+model StockMovement {
+  id          Int               @id @default(autoincrement())
+  batchId     Int
+  type        StockMovementType
+  grams       Int
+  reason      String?
+  orderItemId Int?
+  byUserId    Int?
+  at          DateTime          @default(now())
+
+  batch Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([batchId])
+  @@index([orderItemId])
+}
+
+// Guards the once-per-day demo rollover per store (D-042).
+model StoreDay {
+  id          Int      @id @default(autoincrement())
+  darkStoreId Int
+  date        DateTime @db.Date
+  rolledAt    DateTime @default(now())
+
+  darkStore DarkStore @relation(fields: [darkStoreId], references: [id], onDelete: Cascade)
+
+  @@unique([darkStoreId, date])
+}
+
+// Allows at most one intraday top-up per store, product and day (D-044).
+model TopUpMarker {
+  id          Int      @id @default(autoincrement())
+  darkStoreId Int
+  productId   Int
+  date        DateTime @db.Date
+  grams       Int
+
+  darkStore DarkStore @relation(fields: [darkStoreId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([darkStoreId, productId, date])
+}
+
+// ---------- Cart ----------
+
+model Cart {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @unique
+  darkStoreId Int?
+  updatedAt   DateTime @updatedAt
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+}
+
+model CartItem {
+  id           Int     @id @default(autoincrement())
+  cartId       Int
+  productCutId Int
+  netG         Int // 250, 500 or 1000
+  qty          Int     @default(1)
+  cleaning     Boolean @default(false) // fish only: clean and scale, flat fee per pack (D-065)
+  cutNote      String?
+
+  cart       Cart       @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productCut ProductCut @relation(fields: [productCutId], references: [id])
+
+  @@unique([cartId, productCutId, netG, cleaning])
+}
+
+// ---------- Orders ----------
+
+model Order {
+  id               Int           @id @default(autoincrement())
+  userId           Int
+  darkStoreId      Int
+  addressId        Int
+  slotInstanceId   Int
+  status           OrderStatus   @default(PLACED)
+  subtotalPaise    Int
+  deliveryFeePaise Int           @default(0)
+  totalPaise       Int
+  paymentMethod    PaymentMethod
+  needsAttention   Boolean       @default(false)
+  stockPending     Boolean       @default(false) // scheduled for a later day: stock is reserved when that day's stock arrives (D-075)
+  isDemo           Boolean       @default(false)
+  createdAt        DateTime      @default(now())
+
+  user         User            @relation(fields: [userId], references: [id])
+  darkStore    DarkStore       @relation(fields: [darkStoreId], references: [id])
+  address      Address         @relation(fields: [addressId], references: [id])
+  slotInstance SlotInstance    @relation(fields: [slotInstanceId], references: [id])
+  items        OrderItem[]
+  events       OrderEvent[]
+  payments     Payment[]
+  credits      Credit[]
+  tickets      SupportTicket[]
+
+  @@index([userId, createdAt])
+  @@index([darkStoreId, status])
+}
+
+model OrderItem {
+  id               Int            @id @default(autoincrement())
+  orderId          Int
+  productCutId     Int
+  productName      String // snapshots, so later edits don't change history
+  cutName          String
+  pricePerKgPaise  Int
+  yieldPercent     Int
+  orderedNetG      Int
+  reservedGrossG   Int
+  actualGrossG     Int?
+  packedNetG       Int?
+  linePaise        Int
+  cleaningFeePaise Int            @default(0) // part of the fixed price (D-065), never refunded as a weight credit
+  creditPaise      Int            @default(0)
+  cutNote          String?
+  problemReason    ProblemReason?
+
+  order      Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productCut ProductCut @relation(fields: [productCutId], references: [id])
+  credits    Credit[]
+
+  @@index([orderId])
+}
+
+model OrderEvent {
+  id       Int         @id @default(autoincrement())
+  orderId  Int
+  status   OrderStatus
+  note     String?
+  source   EventSource @default(SYSTEM)
+  byUserId Int?
+  at       DateTime    @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, at])
+}
+
+model Payment {
+  id          Int           @id @default(autoincrement())
+  orderId     Int
+  method      PaymentMethod
+  provider    String? // GPAY, PHONEPE, PAYTM, BHIM, bank name
+  status      PaymentStatus @default(PENDING)
+  last4       String?
+  fakeTxnId   String?
+  amountPaise Int
+  createdAt   DateTime      @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model Credit {
+  id          Int          @id @default(autoincrement())
+  orderId     Int
+  orderItemId Int?
+  amountPaise Int
+  reason      CreditReason
+  createdAt   DateTime     @default(now())
+
+  order     Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderItem OrderItem? @relation(fields: [orderItemId], references: [id])
+}
+
+// ---------- Support ----------
+
+model FaqItem {
+  id        Int     @id @default(autoincrement())
+  category  String
+  question  String
+  answer    String
+  sortOrder Int     @default(0)
+  published Boolean @default(true)
+
+  @@index([category, sortOrder])
+}
+
+model SupportTicket {
+  id        Int            @id @default(autoincrement())
+  userId    Int?
+  orderId   Int?
+  category  TicketCategory
+  priority  TicketPriority @default(NORMAL)
+  summary   String
+  details   String
+  status    TicketStatus   @default(OPEN)
+  source    TicketSource
+  createdAt DateTime       @default(now())
+
+  user     User?           @relation(fields: [userId], references: [id])
+  order    Order?          @relation(fields: [orderId], references: [id])
+  messages TicketMessage[]
+
+  @@index([status, priority])
+}
+
+model TicketMessage {
+  id        Int           @id @default(autoincrement())
+  ticketId  Int
+  author    MessageAuthor
+  body      String
+  createdAt DateTime      @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+model ChatSession {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  createdAt DateTime @default(now())
+
+  user     User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  messages ChatMessage[]
+}
+
+model ChatMessage {
+  id        Int      @id @default(autoincrement())
+  sessionId Int
+  role      ChatRole
+  text      String
+  citations Json?
+  toolCalls Json?
+  createdAt DateTime @default(now())
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+}
+
+// ---------- Settings and audit ----------
+
+// Global settings, e.g. chat_enabled, chat_guest_access, chat limits, wastage_target_pct.
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id       Int      @id @default(autoincrement())
+  actor    String
+  action   String
+  entity   String
+  entityId String?
+  before   Json?
+  after    Json?
+  at       DateTime @default(now())
+
+  @@index([entity, entityId])
+}

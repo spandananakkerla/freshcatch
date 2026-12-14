@@ -1,0 +1,16 @@
+erDiagram
+  AppSetting {
+    String key PK
+    Json value
+    DateTime updatedAt
+  }
+  AuditLog {
+    Int id PK
+    String actor
+    String action
+    String entity
+    String entityId "optional"
+    Json before "optional"
+    Json after "optional"
+    DateTime at
+  }

@@ -1,0 +1,99 @@
+erDiagram
+  Product {
+    Int id PK
+    String slug UK
+    String name
+    Category category
+    String description
+    String imageUrl "optional"
+    String imageAlt "optional"
+    Boolean active
+  }
+  ProductTag {
+    Int id PK
+    Int productId FK
+    Tag tag
+  }
+  ProductCut {
+    Int id PK
+    Int productId FK
+    Cut cut
+    Int pricePerKgPaise
+    Int yieldPercent
+    Float toleranceUnderPct
+    Float toleranceOverPct
+    Int servesPer500gMin
+    Int servesPer500gMax
+    Int piecesPer500gApprox "optional"
+    Boolean active
+  }
+  Batch {
+    Int id PK
+    Int darkStoreId FK
+    Int productId FK
+    DateTime receivedOn
+    DateTime expiresOn
+    Int grossReceived
+    Int onHandG
+    Int reservedG
+    String supplier "optional"
+    String lotCode "optional"
+    DateTime landedAt "optional"
+    String origin "optional"
+    DateTime createdAt
+  }
+  StockMovement {
+    Int id PK
+    Int batchId FK
+    StockMovementType type
+    Int grams
+    String reason "optional"
+    Int orderItemId "optional"
+    Int byUserId "optional"
+    DateTime at
+  }
+  DarkStore {
+    Int id PK
+    String name
+    String city
+    String address
+    Float lat
+    Float lng
+    Float serviceRadiusKm
+    String openTime
+    String closeTime
+    Int deliveryFeePaise
+    Int minOrderPaise
+    Json dailyStockTemplate
+    String theme "optional"
+    Boolean isDemoGenerated
+    Boolean active
+    DateTime createdAt
+  }
+  StoreAssignment {
+  }
+  SlotTemplate {
+  }
+  StoreDay {
+  }
+  TopUpMarker {
+  }
+  CartItem {
+  }
+  Order {
+  }
+  OrderItem {
+  }
+  DarkStore ||--o{ StoreAssignment : "darkStoreId"
+  DarkStore ||--o{ SlotTemplate : "darkStoreId"
+  Product ||--o{ ProductTag : "productId"
+  Product ||--o{ ProductCut : "productId"
+  DarkStore ||--o{ Batch : "darkStoreId"
+  Product ||--o{ Batch : "productId"
+  Batch ||--o{ StockMovement : "batchId"
+  DarkStore ||--o{ StoreDay : "darkStoreId"
+  DarkStore ||--o{ TopUpMarker : "darkStoreId"
+  Product ||--o{ TopUpMarker : "productId"
+  ProductCut ||--o{ CartItem : "productCutId"
+  DarkStore ||--o{ Order : "darkStoreId"
+  ProductCut ||--o{ OrderItem : "productCutId"

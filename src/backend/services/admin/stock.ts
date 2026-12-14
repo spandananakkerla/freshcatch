@@ -1,0 +1,86 @@
+import { prisma } from "@/backend/db/client";
+import { AdminError } from "@/backend/services/admin/catalogue";
+import { audit } from "@/backend/services/admin/audit";
+import { allocateScheduledOrders } from "@/backend/services/stock";
+import type { CategoryKey } from "@/shared/labels";
+import { istToday } from "@/shared/rules/time";
+import type { AdminStockRow } from "@/shared/types/admin";
+
+/** Today's stock for one store, product by product, plus what scheduled orders will need (planning). */
+export async function getStockOverview(storeId: number): Promise<AdminStockRow[]> {
+  const today = istToday();
+  const [store, products, batches, demandItems] = await Promise.all([
+    prisma.darkStore.findUniqueOrThrow({ where: { id: storeId }, select: { dailyStockTemplate: true } }),
+    prisma.product.findMany({ where: { active: true }, orderBy: [{ category: "asc" }, { name: "asc" }] }),
+    prisma.batch.findMany({ where: { darkStoreId: storeId, expiresOn: { gte: today } }, orderBy: { id: "asc" } }),
+    prisma.orderItem.findMany({
+      where: { order: { darkStoreId: storeId, stockPending: true, status: { not: "CANCELLED" }, slotInstance: { date: { gt: today } } } },
+      select: { reservedGrossG: true, productCut: { select: { productId: true } } },
+    }),
+  ]);
+  const template = (store.dailyStockTemplate ?? {}) as Record<string, number>;
+  const demand = new Map<number, number>();
+  for (const i of demandItems) demand.set(i.productCut.productId, (demand.get(i.productCut.productId) ?? 0) + i.reservedGrossG);
+
+  return products.map((p) => {
+    const mine = batches.filter((b) => b.productId === p.id);
+    const onHandG = mine.reduce((s, b) => s + b.onHandG, 0);
+    const reservedG = mine.reduce((s, b) => s + b.reservedG, 0);
+    return {
+      productId: p.id, name: p.name, category: p.category as CategoryKey, onHandG, reservedG, freeG: onHandG - reservedG,
+      tomorrowDemandG: demand.get(p.id) ?? 0, targetG: template[p.slug] ?? null,
+      batches: mine.map((b) => ({ id: b.id, origin: b.origin, supplier: b.supplier, landedAt: b.landedAt, grossReceived: b.grossReceived, onHandG: b.onHandG, reservedG: b.reservedG })),
+    };
+  });
+}
+
+/** Records today's fresh stock for a product. Fresh stock expires at the end of the day (D-042). */
+export async function receiveStock(storeId: number, input: { productId: number; grams: number; origin?: string; supplier?: string }, actor: { id: number; email: string }): Promise<{ batchId: number }> {
+  const product = await prisma.product.findUnique({ where: { id: input.productId } });
+  if (!product || !product.active) throw new AdminError("Choose an active product.");
+  const today = istToday();
+  const day = today.toISOString().slice(0, 10);
+  const batchId = await prisma.$transaction(async (tx) => {
+    const n = await tx.batch.count({ where: { darkStoreId: storeId, productId: product.id, receivedOn: today } });
+    const batch = await tx.batch.create({
+      data: {
+        darkStoreId: storeId, productId: product.id, receivedOn: today, expiresOn: today,
+        grossReceived: input.grams, onHandG: input.grams,
+        supplier: input.supplier || null, origin: input.origin || null, landedAt: new Date(),
+        lotCode: `ADM-${day}-${product.slug}-${n + 1}`,
+      },
+    });
+    await tx.stockMovement.create({ data: { batchId: batch.id, type: "RECEIVE", grams: input.grams, reason: "Stock entered by admin", byUserId: actor.id } });
+    // Orders that were scheduled for today and are waiting for stock take it now.
+    await allocateScheduledOrders(tx, storeId, today);
+    await audit(tx, actor.email, "STOCK_RECEIVE", "Batch", batch.id, undefined, { storeId, productId: product.id, grams: input.grams });
+    return batch.id;
+  });
+  return { batchId };
+}
+
+type Adjust =
+  | { mode: "WASTE"; batchId: number; grams: number; reason: string }
+  | { mode: "CORRECT"; batchId: number; newOnHandG: number; reason: string };
+
+/** Writes off spoiled stock, or corrects a count. Never takes stock that is already promised to an order. */
+export async function adjustBatch(storeId: number, input: Adjust, actor: { id: number; email: string }): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const b = await tx.batch.findFirst({ where: { id: input.batchId, darkStoreId: storeId } }); // the store check is the access check
+    if (!b) throw new AdminError("Batch not found in this store.", 404);
+    if (input.mode === "WASTE") {
+      const n = await tx.$executeRaw`UPDATE "Batch" SET "onHandG" = "onHandG" - ${input.grams} WHERE "id" = ${b.id} AND "onHandG" - "reservedG" >= ${input.grams}`;
+      if (n !== 1) throw new AdminError(`Only ${Math.max(0, b.onHandG - b.reservedG)} g is free to write off. The rest is promised to orders.`, 409);
+      await tx.stockMovement.create({ data: { batchId: b.id, type: "WASTE", grams: input.grams, reason: input.reason, byUserId: actor.id } });
+      await audit(tx, actor.email, "STOCK_WASTE", "Batch", b.id, { onHandG: b.onHandG }, { written_off_g: input.grams, reason: input.reason });
+    } else {
+      if (input.newOnHandG < b.reservedG) throw new AdminError(`The count cannot be below ${b.reservedG} g, which is promised to orders.`, 409);
+      const delta = input.newOnHandG - b.onHandG;
+      if (delta === 0) throw new AdminError("That is the same as the current count.");
+      const n = await tx.$executeRaw`UPDATE "Batch" SET "onHandG" = ${input.newOnHandG} WHERE "id" = ${b.id} AND "reservedG" <= ${input.newOnHandG}`;
+      if (n !== 1) throw new AdminError("The stock changed. Please reload and try again.", 409);
+      await tx.stockMovement.create({ data: { batchId: b.id, type: "ADJUST", grams: Math.abs(delta), reason: `Count corrected ${delta > 0 ? "up" : "down"}: ${input.reason}`, byUserId: actor.id } });
+      await audit(tx, actor.email, "STOCK_CORRECT", "Batch", b.id, { onHandG: b.onHandG }, { onHandG: input.newOnHandG, reason: input.reason });
+    }
+  });
+}

@@ -1,0 +1,81 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { formatWeight } from "@/shared/format";
+import type { AdminBatchRow } from "@/shared/types/admin";
+
+async function call(method: "POST" | "PATCH", body: unknown): Promise<string | null> {
+  const res = await fetch("/api/admin/stock", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (res.ok) return null;
+  return (await res.json().catch(() => ({}))).error ?? "Could not save. Please try again.";
+}
+
+const kgToG = (v: string) => Math.round(Number(v.replace(",", ".")) * 1000);
+
+/** Add today's stock for one product, in kg. */
+export function ReceiveForm({ productId, name }: { productId: number; name: string }) {
+  const router = useRouter();
+  const [kg, setKg] = useState("");
+  const [origin, setOrigin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const grams = kgToG(kg);
+    if (!Number.isFinite(grams) || grams < 100) return setMsg({ ok: false, text: "Enter the weight in kg, for example 12.5." });
+    setBusy(true);
+    const err = await call("POST", { productId, grams, origin: origin || undefined });
+    setBusy(false);
+    if (err) return setMsg({ ok: false, text: err });
+    setMsg({ ok: true, text: `Added ${formatWeight(grams)}.` });
+    setKg(""); setOrigin("");
+    router.refresh();
+  }
+  return (
+    <form onSubmit={submit} className="mini" aria-label={`Add stock for ${name}`}>
+      <div className="field"><label htmlFor={`kg-${productId}`}>Add kg</label><input id={`kg-${productId}`} inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} placeholder="12.5" /></div>
+      <div className="field"><label htmlFor={`or-${productId}`}>Origin (optional)</label><input id={`or-${productId}`} value={origin} onChange={(e) => setOrigin(e.target.value)} maxLength={80} style={{ width: 150 }} /></div>
+      <button className="btn" type="submit" disabled={busy}>{busy ? "Adding..." : "Add stock"}</button>
+      {msg && <span role="status" className={msg.ok ? "" : "tag-warn"}>{msg.text}</span>}
+    </form>
+  );
+}
+
+/** Write off spoiled stock or correct the count of one batch. */
+export function BatchActions({ batch, name }: { batch: AdminBatchRow; name: string }) {
+  const router = useRouter();
+  const [mode, setMode] = useState<"WASTE" | "CORRECT" | null>(null);
+  const [kg, setKg] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const g = kgToG(kg);
+    if (!Number.isFinite(g) || g < (mode === "WASTE" ? 1 : 0)) return setErr("Enter a weight in kg.");
+    setBusy(true);
+    const err = await call("PATCH", mode === "WASTE" ? { mode, batchId: batch.id, grams: g, reason } : { mode, batchId: batch.id, newOnHandG: g, reason });
+    setBusy(false);
+    if (err) return setErr(err);
+    setMode(null); setKg(""); setReason(""); setErr(null);
+    router.refresh();
+  }
+  if (!mode) {
+    return (
+      <span style={{ display: "inline-flex", gap: 8 }}>
+        <button type="button" className="linkbtn" onClick={() => setMode("WASTE")} aria-label={`Write off ${name} batch ${batch.id}`}>Write off</button>
+        <button type="button" className="linkbtn" onClick={() => setMode("CORRECT")} aria-label={`Correct count of ${name} batch ${batch.id}`}>Correct count</button>
+      </span>
+    );
+  }
+  return (
+    <form onSubmit={submit} className="mini" aria-label={mode === "WASTE" ? "Write off stock" : "Correct stock count"}>
+      <div className="field"><label htmlFor={`a-${batch.id}`}>{mode === "WASTE" ? "Write off (kg)" : "Count now (kg)"}</label><input id={`a-${batch.id}`} inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} /></div>
+      <div className="field"><label htmlFor={`r-${batch.id}`}>Reason</label><input id={`r-${batch.id}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={120} style={{ width: 170 }} /></div>
+      <button className="btn" type="submit" disabled={busy}>Save</button>
+      <button className="btn out" type="button" onClick={() => { setMode(null); setErr(null); }}>Cancel</button>
+      {err && <span role="alert" className="tag-warn">{err}</span>}
+    </form>
+  );
+}

@@ -1,0 +1,58 @@
+import { BatchActions, ReceiveForm } from "@/frontend/components/admin/StockForms";
+import { formatWeight } from "@/shared/format";
+import { CATEGORY_LABELS } from "@/shared/labels";
+import { STORE_TIME_ZONE } from "@/shared/rules/time";
+import type { AdminStockRow } from "@/shared/types/admin";
+
+const clock = (d: Date | null) => (d ? new Intl.DateTimeFormat("en-IN", { timeZone: STORE_TIME_ZONE, hour: "numeric", minute: "2-digit", hour12: true }).format(d) : "-");
+
+export default function AdminStockView({ rows, storeName, isDemo }: { rows: AdminStockRow[]; storeName: string; isDemo: boolean }) {
+  const planning = rows.filter((r) => r.tomorrowDemandG > 0);
+  return (
+    <>
+      <div className="ttl"><h1>Daily stock</h1><p>{storeName}. Enter what arrived today, in kg of the whole animal or fish as received (gross). Fresh stock expires at the end of the day.</p></div>
+      {isDemo && <p className="banner">Demo mode adds the usual daily stock by itself on the first visit each day. You can still add, write off or correct stock here.</p>}
+
+      {planning.length > 0 && (
+        <section className="card pad" aria-labelledby="plan-h">
+          <h2 id="plan-h">Planning: already ordered for later days</h2>
+          <p className="hint">Customers have ordered these for tomorrow. Bring in at least this much extra, on top of your usual amount.</p>
+          <ul style={{ display: "grid", gap: 4, marginTop: 8 }}>
+            {planning.map((r) => <li key={r.productId}><b>{r.name}</b>: {formatWeight(r.tomorrowDemandG)}{r.targetG ? <span className="muted"> (usual {formatWeight(r.targetG)}, so about {formatWeight(r.targetG + r.tomorrowDemandG)} in total)</span> : null}</li>)}
+          </ul>
+        </section>
+      )}
+
+      {rows.map((r) => (
+        <section key={r.productId} className="card pad stk" aria-labelledby={`p-${r.productId}`}>
+          <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+            <h2 id={`p-${r.productId}`}>{r.name} <span className="muted" style={{ fontSize: 15, fontWeight: 400 }}>{CATEGORY_LABELS[r.category]}</span></h2>
+            <p>
+              <b>{formatWeight(r.freeG)}</b> free · {formatWeight(r.reservedG)} promised · {formatWeight(r.onHandG)} on hand
+              {r.tomorrowDemandG > 0 ? <> · <b>{formatWeight(r.tomorrowDemandG)}</b> needed for later</> : null}
+            </p>
+          </div>
+          {r.batches.length === 0 && <p className="tag-warn" style={{ margin: "6px 0" }}>No stock entered today. Customers see this product as sold out.</p>}
+          {r.batches.length > 0 && (
+            <div style={{ overflowX: "auto" }}>
+              <table className="t">
+                <caption className="visually-hidden">Batches of {r.name}</caption>
+                <thead><tr><th scope="col">Batch</th><th scope="col">Landed</th><th scope="col">Origin</th><th scope="col" className="num">Received</th><th scope="col" className="num">On hand</th><th scope="col" className="num">Promised</th><th scope="col">Change</th></tr></thead>
+                <tbody>
+                  {r.batches.map((b) => (
+                    <tr key={b.id}>
+                      <td>#{b.id}</td><td>{clock(b.landedAt)}</td><td>{b.origin ?? "-"}</td>
+                      <td className="num">{formatWeight(b.grossReceived)}</td><td className="num">{formatWeight(b.onHandG)}</td><td className="num">{formatWeight(b.reservedG)}</td>
+                      <td><BatchActions batch={b} name={r.name} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div style={{ marginTop: 12 }}><ReceiveForm productId={r.productId} name={r.name} /></div>
+        </section>
+      ))}
+    </>
+  );
+}

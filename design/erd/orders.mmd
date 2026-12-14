@@ -1,0 +1,104 @@
+erDiagram
+  Cart {
+    Int id PK
+    Int userId FK,UK
+    Int darkStoreId "optional"
+    DateTime updatedAt
+  }
+  CartItem {
+    Int id PK
+    Int cartId FK
+    Int productCutId FK
+    Int netG
+    Int qty
+    Boolean cleaning
+    String cutNote "optional"
+  }
+  Order {
+    Int id PK
+    Int userId FK
+    Int darkStoreId FK
+    Int addressId FK
+    Int slotInstanceId FK
+    OrderStatus status
+    Int subtotalPaise
+    Int deliveryFeePaise
+    Int totalPaise
+    PaymentMethod paymentMethod
+    Boolean needsAttention
+    Boolean stockPending
+    Boolean isDemo
+    DateTime createdAt
+  }
+  OrderItem {
+    Int id PK
+    Int orderId FK
+    Int productCutId FK
+    String productName
+    String cutName
+    Int pricePerKgPaise
+    Int yieldPercent
+    Int orderedNetG
+    Int reservedGrossG
+    Int actualGrossG "optional"
+    Int packedNetG "optional"
+    Int linePaise
+    Int cleaningFeePaise
+    Int creditPaise
+    String cutNote "optional"
+    ProblemReason problemReason "optional"
+  }
+  OrderEvent {
+    Int id PK
+    Int orderId FK
+    OrderStatus status
+    String note "optional"
+    EventSource source
+    Int byUserId "optional"
+    DateTime at
+  }
+  Payment {
+    Int id PK
+    Int orderId FK
+    PaymentMethod method
+    String provider "optional"
+    PaymentStatus status
+    String last4 "optional"
+    String fakeTxnId "optional"
+    Int amountPaise
+    DateTime createdAt
+  }
+  Credit {
+    Int id PK
+    Int orderId FK
+    Int orderItemId FK "optional"
+    Int amountPaise
+    CreditReason reason
+    DateTime createdAt
+  }
+  User {
+  }
+  ProductCut {
+  }
+  DarkStore {
+  }
+  Address {
+  }
+  SlotInstance {
+  }
+  SupportTicket {
+  }
+  User ||--o| Cart : "userId"
+  Cart ||--o{ CartItem : "cartId"
+  ProductCut ||--o{ CartItem : "productCutId"
+  User ||--o{ Order : "userId"
+  DarkStore ||--o{ Order : "darkStoreId"
+  Address ||--o{ Order : "addressId"
+  SlotInstance ||--o{ Order : "slotInstanceId"
+  Order ||--o{ OrderItem : "orderId"
+  ProductCut ||--o{ OrderItem : "productCutId"
+  Order ||--o{ OrderEvent : "orderId"
+  Order ||--o{ Payment : "orderId"
+  Order ||--o{ Credit : "orderId"
+  OrderItem |o--o{ Credit : "orderItemId"
+  Order |o--o{ SupportTicket : "orderId"

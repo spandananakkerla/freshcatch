@@ -1,0 +1,64 @@
+erDiagram
+  DarkStore {
+    Int id PK
+    String name
+    String city
+    String address
+    Float lat
+    Float lng
+    Float serviceRadiusKm
+    String openTime
+    String closeTime
+    Int deliveryFeePaise
+    Int minOrderPaise
+    Json dailyStockTemplate
+    String theme "optional"
+    Boolean isDemoGenerated
+    Boolean active
+    DateTime createdAt
+  }
+  SlotTemplate {
+    Int id PK
+    Int darkStoreId FK
+    String startTime
+    String endTime
+    Int cutoffMinutes
+    Int capacity
+  }
+  SlotInstance {
+    Int id PK
+    Int templateId FK
+    DateTime date
+    Int bookedCount
+    Int capacity
+  }
+  StoreDay {
+    Int id PK
+    Int darkStoreId FK
+    DateTime date
+    DateTime rolledAt
+  }
+  TopUpMarker {
+    Int id PK
+    Int darkStoreId FK
+    Int productId FK
+    DateTime date
+    Int grams
+  }
+  StoreAssignment {
+  }
+  Batch {
+  }
+  Product {
+  }
+  Order {
+  }
+  DarkStore ||--o{ StoreAssignment : "darkStoreId"
+  DarkStore ||--o{ SlotTemplate : "darkStoreId"
+  SlotTemplate ||--o{ SlotInstance : "templateId"
+  DarkStore ||--o{ Batch : "darkStoreId"
+  DarkStore ||--o{ StoreDay : "darkStoreId"
+  DarkStore ||--o{ TopUpMarker : "darkStoreId"
+  Product ||--o{ TopUpMarker : "productId"
+  DarkStore ||--o{ Order : "darkStoreId"
+  SlotInstance ||--o{ Order : "slotInstanceId"

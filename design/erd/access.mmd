@@ -1,0 +1,74 @@
+erDiagram
+  User {
+    Int id PK
+    String name
+    String email UK
+    String phone "optional"
+    String passwordHash
+    Role role
+    DateTime createdAt
+  }
+  Address {
+    Int id PK
+    Int userId FK
+    String label
+    String line1
+    String area "optional"
+    String city
+    String pincode
+    Float lat "optional"
+    Float lng "optional"
+    Boolean isDefault
+  }
+  StoreAssignment {
+    Int id PK
+    Int userId FK
+    Int darkStoreId FK
+  }
+  DarkStore {
+    Int id PK
+    String name
+    String city
+    String address
+    Float lat
+    Float lng
+    Float serviceRadiusKm
+    String openTime
+    String closeTime
+    Int deliveryFeePaise
+    Int minOrderPaise
+    Json dailyStockTemplate
+    String theme "optional"
+    Boolean isDemoGenerated
+    Boolean active
+    DateTime createdAt
+  }
+  SlotTemplate {
+  }
+  Batch {
+  }
+  StoreDay {
+  }
+  TopUpMarker {
+  }
+  Cart {
+  }
+  Order {
+  }
+  SupportTicket {
+  }
+  ChatSession {
+  }
+  User ||--o{ Address : "userId"
+  User ||--o{ StoreAssignment : "userId"
+  DarkStore ||--o{ StoreAssignment : "darkStoreId"
+  DarkStore ||--o{ SlotTemplate : "darkStoreId"
+  DarkStore ||--o{ Batch : "darkStoreId"
+  DarkStore ||--o{ StoreDay : "darkStoreId"
+  DarkStore ||--o{ TopUpMarker : "darkStoreId"
+  User ||--o| Cart : "userId"
+  User ||--o{ Order : "userId"
+  DarkStore ||--o{ Order : "darkStoreId"
+  Address ||--o{ Order : "addressId"
+  User |o--o{ SupportTicket : "userId"
+  User |o--o{ ChatSession : "userId"
