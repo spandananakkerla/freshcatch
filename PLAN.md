@@ -204,16 +204,16 @@ Red-team test cases: role change, prompt-injection inside order notes or FAQ tex
 - Fonts load only for the active theme (next/font per theme). Product art uses themeable SVG icons by default; photos are layered where available (D-049).
 
 ## 5. Build phases
-Latest (end of 2026-12-14): decisions D-001 to D-055. Waiting on the owner to choose one of five full blended designs in `design/blend/` (see `logs/2026-12-14/session-01_requirements-and-plan.md`, section "END OF DAY STATE").
-Status (2026-12-14, end of day): **Phase 1 done. Phase 2 functionally built (accounts, catalogue, filters, product page, store selection and location) but NOT closed**: waiting on the owner's visual style choice (30 options: Figma boards 01-12, HTML options 13-30 in `design/style-options/`). Remaining Phase 2 work: apply the chosen style, then add product photos from `photos-inbox/`, then re-check accessibility and screenshots. Phases 3-8 not started. Carried into Phase 3: demo auto-provisioned stores (D-028), manual city/pincode entry in the address form, working cart.
+Status (end of 2026-12-14, updated): decisions D-001 to D-086. **Phases 1, 2 and 3 are done. Phase 5 (admin) is partly done (slice 1, D-079). Phase 4 is partly done (order history, detail, demo stage advance).** Design A (Forest Ledger) is built with a theme system (A and B). The app is deployed: private GitHub repo, Vercel, Neon (production and a separate dev database, section 5c). A production smoke test passed (41 HTTP checks, `logs/2026-12-14/session-03_deploy-neon-and-production-smoke-test.md`). Not verified: a same-day order and the automatic stage advance on the live site (slots were closed at the time), the first Vercel deploy that runs migrations (commit c14259f), keyboard and screen-reader behaviour.
+Earlier text about "Remaining Phase 2 work" is obsolete: the style was chosen (D-067), applied, and Phase 3 was built (D-071 to D-077). Photos are parked until the end (D-082).
 1. **Foundation (done)**: project, Prisma schema, migrations, seed (stores, slots, 12-15 products with photos, FAQs, admin and demo users), `.env.example`, README.
-2. **Auth and catalogue**: signup/login, product list, search/filter, product page.
-3. **Cart and checkout**: DB cart, slot picker, atomic reservation, fake payments (all four methods), failure paths.
-4. **Orders and tracker**: history, timeline, live and demo modes, simulated map.
-5. **Admin**: inventory, catalogue, slots, orders, butcher station, tickets, FAQ editor.
+2. **Auth and catalogue (done)**: signup/login, product list, search/filter, product page.
+3. **Cart and checkout (done)**: DB cart, slot picker, atomic reservation, fake payments (all four methods), failure paths.
+4. **Orders and tracker (partly done: history, detail, demo stage advance; Order again and invoice still to do)**: history, timeline, live and demo modes, simulated map.
+5. **Admin (slice 1 done: dashboard, orders, daily stock, products; the rest is section 5d item 4)**: inventory, catalogue, slots, orders, butcher station, tickets, FAQ editor.
 6. **FAQ page and AI agent**: accordion FAQ, adapter, full and fallback modes, tools, citations, guardrails, rate limits.
 7. **Hardening**: tests (weight/price maths, concurrency of reservations, payment failure, guardrail red-team), accessibility, responsive checks.
-8. **Deploy**: Vercel + Neon, env secrets, smoke test, `CREDITS.md`, README, demo script.
+8. **Deploy (first deploy done on 2026-12-14, section 5c; smoke test, CREDITS and demo script still to do)**: Vercel + Neon, env secrets, smoke test, `CREDITS.md`, README, demo script.
 
 ## 5b. Contest requirements and order of work (D-056 to D-058)
 **Minimum (must work first)**
@@ -245,8 +245,29 @@ Status (2026-12-14, end of day): **Phase 1 done. Phase 2 functionally built (acc
 | AI recipe for this cut | 2 recipes, up to 5 steps each, for the chosen cut; cached per product and cut in `RecipeCache`; hand-written recipes without a key (D-063) | 6 |
 | Own ideas | Jinn and FAQ, tracker, butcher station, demo-city stores, landed time, Notify me | after |
 
+## 5c. Environments, deployment and demo data (D-083 to D-086)
+- **Hosting:** private GitHub repo `spandananakkerla/freshcatch` (main), Vercel project (https://freshcatch-fawn.vercel.app/), Neon created through the Vercel integration.
+- **Two databases:** production (host `ep-quiet-moon`, connected to Vercel Production and Preview) and `freshcatch-dev` (host `ep-jolly-moon`, for local work). Neon branches were not available in the owner's Vercel-managed console.
+- **Env files:** `.env` = dev database and local settings, the only file Next and the Prisma CLI read. `.env.local` must not exist: Next loads it before `.env`, and it once held the live URL so the local app wrote to live. `.env.prod` = production string only, read only by the planned demo-data script. Nothing secret is committed. Before running the app or any script, compare the database hosts in every env file.
+- **Schema on deploy:** `scripts/vercel-build.mjs` (npm script `vercel-build`) runs `prisma migrate deploy` only for Production builds and prints the host first. Preview builds never migrate. The Vercel Build Command override must stay empty.
+- **Prisma CLI:** `prisma.config.ts` uses `DIRECT_DATABASE_URL`, then `DATABASE_URL`. `effect` is pinned to 3.22.6 by an npm override (audit clean).
+- **Demo data (planned, not built):** customers tagged `@demo.freshcatch.test`, order history generated with the app's own rules (reviews later), idempotent and removable. Claude runs it on dev. On production only the owner runs it, with `npm run demo:seed:prod` after typing PRODUCTION. Data is never mirrored automatically.
+- **DNS:** the owner's router refuses `*.neon.tech`; a Windows per-domain rule fixes it (D-084; note in `C:\dev-notes\system-changes\`).
+
+## 5d. To do, in order (as of end of 2026-12-14)
+0. Check the Vercel build log of commit c14259f (migration lines present, Build Command override off).
+1. Same-day order and stage-advance test on dev in the morning IST (today's slots reopen after midnight).
+2. Demo-data script: plan, build, run on dev, check the numbers; the owner runs production.
+3. Decide about the three test rows in live data (`smoke.*` user, `isolation.*` user, cancelled order 1) and whether Preview builds should stop sharing the live database.
+4. Admin: slots and settings, butcher station, support tickets, FAQ editor, appearance picker, assigning admins to stores, demo reset (guarded so it cannot run on production by accident).
+5. Order again and printable invoice; address book page.
+6. Jinn and the FAQ page; footer pages /privacy and /accessibility (all three still 404).
+7. Reviews, review summary, AI recipe (demo reviews join the demo-data script).
+8. Hardening (phase 7): axe, keyboard and screen reader, concurrency and payment-failure tests, Jinn red-team suite; update PRD and UX docs to the chosen design.
+9. Change the public seed passwords before sharing the link; the photos decision comes last (D-082).
+
 ## 6. Items still needing your confirmation
-None. All items are answered and recorded in `DECISION_AUDIT_LOG.md` (D-001 to D-044). The low-stock top-up cap is confirmed as one +50% top-up per product, per store, per day (D-044).
+None open in design. All answered items are in `DECISION_AUDIT_LOG.md` (D-001 to D-086); the small open choices are section 5d, items 0 to 3. The low-stock top-up cap is confirmed as one +50% top-up per product, per store, per day (D-044).
 
 ## 7. Additions folded in after plan approval
 - Delivery fee and minimum order value per store, item-level cut notes, address book, privacy notice page, printable invoice view, automated tests, `/api/health` + structured logs, `SITE_INDEXABLE` flag, UTC storage with Asia/Kolkata display (D-037).

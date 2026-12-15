@@ -9,11 +9,12 @@ logs/
   TEMPLATE.md
   2026-12-14/
     session-01_requirements-and-plan.md
+    session-02_return-and-contest-requirements.md
+    session-03_deploy-neon-and-production-smoke-test.md
   2026-12-15/
     session-01_<topic>.md
-    session-02_<topic>.md
 ```
-- Folder: the date the session ended (`YYYY-MM-DD`). A session that spans midnight is filed under its end date and says so in its header.
+- Folder: the date the session ended (`YYYY-MM-DD`). A session that spans midnight is filed under its end date and says so in its header. Exception: session 03 of 2026-12-14 ran past midnight and stays with that day's other sessions.
 - File: `session-NN_short-topic.md`, numbered per day from 01.
 
 ## What to record

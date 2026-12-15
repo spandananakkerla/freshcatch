@@ -37,3 +37,14 @@ Split approved in D-039. Full triage and reasoning: `design/scope-review.md`.
 - [ ] Real payment gateway in place of the fake flow (D-015, D-023)
 - [ ] Standalone UPI option, if wanted (D-023)
 - [ ] Final agent name to replace the temporary "Jinn" (D-026)
+
+## Infrastructure and operations (added 2026-12-14, D-083 to D-086)
+- [ ] Give Preview deployments their own database (today Preview and Production share the live one), or protect them so they cannot write
+- [ ] Neon branches (instant copies of production) if the account moves off the Vercel-managed console; replaces the second `freshcatch-dev` database
+- [ ] Read-only production login for Claude to run checks, if the owner wants checks without running scripts
+- [ ] Change `sslmode=require` to `sslmode=verify-full` in all database URLs (silences the pg driver warning; no behaviour change today)
+- [ ] CI on GitHub Actions: `npm run check` on every push and pull request
+- [ ] Error and uptime monitoring for the live site, and a rotation plan for `NEXTAUTH_SECRET`
+- [ ] Prisma 8 once it leaves release candidate (then remove the `effect` override if the upstream pin is fixed)
+- [ ] Update `design/PRD.md` and `design/ux-design.md` to the chosen design (they still describe the interim UI)
+- [ ] Demo-data script: reviews and review summaries join it when the reviews feature exists

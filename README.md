@@ -14,7 +14,8 @@ Project documents:
 - Phase 2 (accounts and catalogue): sign up and log in, product list with search and filters, product page, location-first store selection ("Use my location" or city / pincode), design A (Forest Ledger) with a theme system (A and B).
 - Phase 5 (admin portal), first slice: dashboard, orders with status control, daily stock in kg with planning for tomorrow, products add and edit, store-scoped access. See D-079.
 - Phase 3 (cart and checkout): cart saved per user, fish cleaning add-on, slots with a per-slot limit, fake payment (card, wallet, netbanking, cash on delivery), atomic stock and slot reservation, order history and order detail, demo daily stock rollover, Today/Tomorrow delivery slots (tomorrow orders plan extra stock), order stages that advance by themselves in demo mode.
-- Not built yet: order stage tracker (4), admin tools (5), FAQ page and the AI agent Jinn (6), reviews and AI recipe. See `PLAN.md` section 5.
+- Deployed (2026-12-14): private GitHub repo, Vercel at https://freshcatch-fawn.vercel.app/, Neon (production and a separate dev database). Production smoke test passed; see `logs/2026-12-14/session-03_deploy-neon-and-production-smoke-test.md`.
+- Not built yet: rest of the admin (slots and settings, butcher station, tickets, FAQ editor, appearance picker, assigning admins, demo reset), Order again and invoice, the FAQ page and the AI agent Jinn, reviews and AI recipe, footer pages (/faq, /privacy, /accessibility return 404), and the demo-data script. The ordered to-do list is in `PLAN.md` section 5d.
 
 ## Project structure
 Front end and back end live in separate folders of the one Next.js app (D-072). `npm run check:boundaries` fails if they cross.
@@ -47,8 +48,9 @@ Rules: frontend never imports backend or Prisma; backend never contains UI (.tsx
 npm install
 cp .env.example .env        # then edit .env
 ```
-Fill in `.env`:
-- `DATABASE_URL`: your Neon connection string. It stays on your machine; never commit `.env`.
+Fill in `.env` (this is your **development** file; use a dev database, not production):
+- `DATABASE_URL`: the pooled Neon connection string of your dev database. It stays on your machine; never commit `.env`.
+- `DIRECT_DATABASE_URL`: the direct (non-pooled) string of the same database. The Prisma CLI (migrate, seed) uses it when set.
 - `NEXTAUTH_SECRET`: any long random string (`openssl rand -base64 32`).
 - `TRACKING_MODE`: `demo` (default) or `live`.
 - `ANTHROPIC_API_KEY`: optional. Without it the support agent runs in the rule-based fallback mode.
@@ -59,7 +61,15 @@ npm run db:deploy     # applies prisma/migrations (use db:migrate during develop
 npm run db:seed       # 5 stores, 13 products, FAQs, today's stock, test users
 npm run dev           # http://localhost:3000
 ```
-Start over with `npm run db:reset` followed by `npm run db:seed`.
+Start over with `npm run db:reset` followed by `npm run db:seed`. **Only ever on the dev database**: check the host in `.env` first; `db:reset` erases everything.
+
+## Environments and deployment (D-083 to D-086)
+- `.env` = dev database and local settings. It is the only env file Next.js and the Prisma CLI should read.
+- Do **not** create `.env.local`: Next.js loads it before `.env`, so a stale value there sends the running app to the wrong database.
+- `.env.prod` (git-ignored) = the production connection string only, for the planned demo-data script. Nothing else reads it.
+- Production runs on Vercel. A push to `main` deploys; for Production builds `scripts/vercel-build.mjs` first runs `prisma migrate deploy` (Preview builds never migrate). Keep the Vercel Build Command override empty so `vercel-build` is used.
+- Production and Preview currently share the live database. Never test destructive things on a Preview deployment.
+- If your router DNS refuses `*.neon.tech` (P1001 on every Prisma command), add a per-domain DNS rule; see `C:\dev-notes\system-changes\` on the owner's machine.
 
 ## Test accounts (fictional, seeded)
 | Role | Email | Password |
@@ -81,6 +91,7 @@ Override with `SEED_ADMIN_PASSWORD` and `SEED_CUSTOMER_PASSWORD` before seeding 
 | `npm run db:generate` | Regenerate the Prisma client into `src/generated` |
 | `npm run db:migrate` / `db:deploy` | Create/apply migrations |
 | `npm run db:seed` | Seed fictional data |
+| `npm run vercel-build` | What Vercel runs: migrate (Production only), then build. Do not run locally against production |
 
 ## Modes
 - `TRACKING_MODE=demo`: any city is served, orders advance automatically, simulated rider map, footer disclosure line. Every order still writes real data.
