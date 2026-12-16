@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/backend/auth/session";
 import { SITE_URL } from "@/backend/config";
 import { getCleaningFeePaise } from "@/backend/services/cart";
 import { getProduct } from "@/backend/services/catalogue";
+import { getProductReviews } from "@/backend/services/reviews";
+import { aiRecipesEnabled, recipesForCuts } from "@/backend/services/recipes";
 import { getStoreChoice } from "@/backend/services/store";
 import { formatRupees } from "@/shared/format";
 import { CATEGORY_LABELS, cutLabel } from "@/shared/labels";
@@ -32,7 +34,8 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
   const { store } = await getStoreChoice();
   const product = await getProduct(store, slug);
   if (!product) notFound();
-  const [user, cleaningFeePaise] = await Promise.all([getCurrentUser(), getCleaningFeePaise()]);
+  const user = await getCurrentUser();
+  const [cleaningFeePaise, reviews, recipes] = await Promise.all([getCleaningFeePaise(), getProductReviews(product.id, user?.id ?? null), recipesForCuts(product)]);
 
   // Structured data for search engines (SEO), kept with the route because it is page metadata, not UI.
   const jsonLd = {
@@ -41,6 +44,7 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
     name: product.name,
     description: product.description,
     category: CATEGORY_LABELS[product.category],
+    ...(reviews.ratings.count > 0 ? { aggregateRating: { "@type": "AggregateRating", ratingValue: reviews.ratings.average, reviewCount: reviews.ratings.count, bestRating: 5, worstRating: 1 } } : {}),
     offers: product.cuts.map((c) => ({
       "@type": "Offer",
       name: cutLabel(product.category, c.cut),
@@ -58,7 +62,7 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <ProductDetailView product={product} storeName={store?.name ?? null} loggedIn={!!user} cleaningFeePaise={cleaningFeePaise} />
+      <ProductDetailView product={product} storeName={store?.name ?? null} loggedIn={!!user} cleaningFeePaise={cleaningFeePaise} reviews={reviews} recipes={recipes} aiRecipes={aiRecipesEnabled()} />
     </>
   );
 }

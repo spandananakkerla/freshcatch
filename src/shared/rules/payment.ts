@@ -39,6 +39,6 @@ export type PaymentOutcome = { ok: true; last4: string | null } | { ok: false; r
 /** Decide the fake outcome for a card payment. */
 export function cardOutcome(cardNumber: string): PaymentOutcome {
   const digits = onlyDigits(cardNumber);
-  if (digits === DECLINED_TEST_CARD) return { ok: false, reason: "The bank declined this test card. Try another payment method or the test card 4111 1111 1111 1111." };
+  if (digits === DECLINED_TEST_CARD) return { ok: false, reason: "Your bank declined this payment. Please try another card or payment method." };
   return { ok: true, last4: digits.slice(-4) };
 }

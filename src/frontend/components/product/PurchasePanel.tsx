@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import FishBusy from "@/frontend/components/ui/FishBusy";
 import type { CutView, StockState } from "@/shared/types/catalogue";
 import { formatRupees, formatWeight } from "@/shared/format";
 import { cutLabel, type CategoryKey } from "@/shared/labels";
@@ -16,17 +17,23 @@ interface Props {
   stockState: StockState;
   loggedIn: boolean;
   cleaningFeePaise: number;
+  /** When the page above shares the chosen cut (to change the picture), it passes it in and listens for changes. */
+  cutId?: number;
+  onCutChange?: (id: number) => void;
 }
 
 const pieceText = (n: number) => (n === 1 ? ", about 1 piece" : `, around ${n} pieces`);
 
-export default function PurchasePanel({ category, slug, cuts, stockState, loggedIn, cleaningFeePaise }: Props) {
+export default function PurchasePanel({ category, slug, cuts, stockState, loggedIn, cleaningFeePaise, cutId: controlledCut, onCutChange }: Props) {
   const router = useRouter();
   const firstAvailable = cuts.find((c) => c.available) ?? cuts[0];
-  const [cutId, setCutId] = useState(firstAvailable.id);
+  const [ownCutId, setOwnCutId] = useState(firstAvailable.id);
+  const cutId = controlledCut ?? ownCutId;
+  const setCutId = (id: number) => { setOwnCutId(id); onCutChange?.(id); };
   const [netG, setNetG] = useState<number>(500);
   const [cleaning, setCleaning] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [refreshing, start] = useTransition();
   const [msg, setMsg] = useState<{ text: string; error: boolean; link?: boolean } | null>(null);
 
   const cut = cuts.find((c) => c.id === cutId) ?? firstAvailable;
@@ -52,7 +59,7 @@ export default function PurchasePanel({ category, slug, cuts, stockState, logged
       if (res.status === 401) { router.push(`/login?next=${encodeURIComponent(`/products/${slug}`)}`); return; }
       if (!res.ok) { setMsg({ text: data.error ?? "That could not be added. Please try again.", error: true }); return; }
       setMsg({ text: `Added ${formatWeight(effectiveNet)} of ${cutLabel(category, cut.cut).toLowerCase()} to your cart.`, error: false, link: true });
-      router.refresh();
+      start(() => router.refresh()); // keep the button busy until the header cart count has refreshed too
     } finally {
       setBusy(false);
     }
@@ -117,7 +124,7 @@ export default function PurchasePanel({ category, slug, cuts, stockState, logged
         </div>
       )}
 
-      <button type="submit" className="btn cta wide" disabled={busy || soldOut || noStore}>{busy ? "Adding..." : "Add to cart"}</button>
+      <button type="submit" className="btn cta wide" disabled={busy || refreshing || soldOut || noStore}>{busy || refreshing ? <FishBusy label="Into the basket..." /> : "Add to cart"}</button>
       <div role="status" aria-live="polite">
         {msg && (
           <p className={`status${msg.error ? " error" : ""}`} style={{ marginTop: 10 }}>

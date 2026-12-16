@@ -15,7 +15,13 @@ Project documents:
 - Phase 5 (admin portal), first slice: dashboard, orders with status control, daily stock in kg with planning for tomorrow, products add and edit, store-scoped access. See D-079.
 - Phase 3 (cart and checkout): cart saved per user, fish cleaning add-on, slots with a per-slot limit, fake payment (card, wallet, netbanking, cash on delivery), atomic stock and slot reservation, order history and order detail, demo daily stock rollover, Today/Tomorrow delivery slots (tomorrow orders plan extra stock), order stages that advance by themselves in demo mode.
 - Deployed (2026-12-14): private GitHub repo, Vercel at https://freshcatch-fawn.vercel.app/, Neon (production and a separate dev database). Production smoke test passed; see `logs/2026-12-14/session-03_deploy-neon-and-production-smoke-test.md`.
-- Not built yet: rest of the admin (slots and settings, butcher station, tickets, FAQ editor, appearance picker, assigning admins, demo reset), Order again and invoice, the FAQ page and the AI agent Jinn, reviews and AI recipe, footer pages (/faq, /privacy, /accessibility return 404), and the demo-data script. The ordered to-do list is in `PLAN.md` section 5d.
+- Added 2026-12-16: 8 metro stores with per-city fish sourcing and delivery radius (D-087, D-095), "nearest store" message instead of serving everywhere (D-088), customer cancel with a required reason (D-093), password rules (D-091), 23 products with drawn pictures and a boneless cut for country chicken (D-092, D-096), reviews and ratings with a "Customers say" summary that works without an AI key (D-097, D-098), admin picture upload for products and cuts in three sizes (D-099), product list filtering in the browser (D-099), FAQ, Privacy and Accessibility pages, a printable invoice for every placed order (D-102), a delivery phone number saved with the address (D-106), busy indicators (the swimming fish), form checks before any server call (D-090).
+- Jinn, the support and FAQ assistant (chat button on every page; basic mode without a key, AI mode with one; every answer cites its sources; problems become support tickets; D-104).
+- AI recipe for the chosen cut on every product page (two recipes of up to five steps; hand-written without a key, AI-written and saved with one; D-105).
+- GST: prices include GST; food items 0% and fees 18% by default (editable); a tax invoice with the store GSTIN, HSN/SAC and CGST/SGST (D-110).
+- Admin "Slots and settings" page: slot limit globally, per store and per slot, plus cleaning fee, delivery fee, minimum order, radius and slot cutoffs (D-108).
+- A customer FAQ of 62 questions in 13 groups (D-114) and a technology-choices document, `design/technology-choices.md`.
+- Not built yet: the phone number, the rest of the admin (slots and settings, butcher station, tickets, FAQ editor, theme picker, assigning admins, demo reset), Order again, and the demo-data script. Product photos are to be downloaded by the owner (`design/photo-search-list.md`). The ordered to-do list is in `PLAN.md` section 5d; the requirements scorecard is `design/requirements-scorecard.md`.
 
 ## Project structure
 Front end and back end live in separate folders of the one Next.js app (D-072). `npm run check:boundaries` fails if they cross.
@@ -54,6 +60,9 @@ Fill in `.env` (this is your **development** file; use a dev database, not produ
 - `NEXTAUTH_SECRET`: any long random string (`openssl rand -base64 32`).
 - `TRACKING_MODE`: `demo` (default) or `live`.
 - `ANTHROPIC_API_KEY`: optional. Without it the support agent runs in the rule-based fallback mode.
+- `AI_RECIPE_MODEL`: optional model for the AI recipes (default `claude-haiku-5-5`); each cut is asked once and saved. Without a key the hand-written recipes are shown.
+- `AI_JINN_MODEL`: optional model for Jinn (default `claude-haiku-5-5`); used only with `ANTHROPIC_API_KEY`, otherwise Jinn answers in its basic mode.
+- `AI_SUMMARY_MODEL`: optional model for the "Customers say" review summary (default `claude-haiku-5-5`). With a key the AI writes the summary (labelled "AI-generated from customer reviews"); without one a rule-based summary is shown, labelled "Summary from customer reviews". `npm run summaries:refresh` rebuilds all summaries.
 
 Create tables and seed data (needs a real `DATABASE_URL`):
 ```bash
@@ -84,13 +93,17 @@ Override with `SEED_ADMIN_PASSWORD` and `SEED_CUSTOMER_PASSWORD` before seeding 
 |---|---|
 | `npm run dev` / `build` / `start` | Next.js |
 | `npm run typecheck` | TypeScript check |
-| `npm test` | Unit tests (weights, prices, cart totals, slots, payment rules) |
+| `npm test` | Unit tests (weights, prices, cart totals, slots, payment, delivery area, city matching, passwords, checkout and signup checks, cancel rules, reviews and summary, product filters, Jinn intent and red-team checks) |
 | `npm run check:boundaries` | Fails if frontend, backend and shared break the folder rules |
 | `npm run themes:check` | Contrast check (7:1) for every theme |
-| `npm run check` | Typecheck, boundaries, unit tests and theme check together |
+| `npm run check:css` | Fails on unbalanced braces in the stylesheet (a stray brace breaks the whole site) |
+| `npm run check` | Typecheck, CSS check, boundaries, unit tests and theme check together |
 | `npm run db:generate` | Regenerate the Prisma client into `src/generated` |
 | `npm run db:migrate` / `db:deploy` | Create/apply migrations |
 | `npm run db:seed` | Seed fictional data |
+| `npm run faq:sync` | Adds and updates only the FAQs from the seed data (matched by question); nothing else is reset. Safe to repeat, also on production |
+| `npm run photos:import` | Attaches the photos in `photos-inbox/` to products and cuts by file name (`hilsa.jpg`, `hilsa-currycut.jpg`; see the header of `prisma/import-photos.ts`). Safe to repeat |
+| `npm run summaries:refresh` | Rebuilds the "Customers say" summary of every product with 3 or more reviews (AI when `ANTHROPIC_API_KEY` is set, otherwise rule-based). Safe to repeat |
 | `npm run vercel-build` | What Vercel runs: migrate (Production only), then build. Do not run locally against production |
 
 ## Modes
@@ -103,3 +116,8 @@ Override with `SEED_ADMIN_PASSWORD` and `SEED_CUSTOMER_PASSWORD` before seeding 
 - Payments are simulated (test mode). Never enter real card details.
 - Product photos are not yet added; the UI uses a neutral placeholder. Photos and `CREDITS.md` come with the catalogue work.
 - Auth uses next-auth v4 (stable) with the Credentials provider.
+
+## Product pictures (D-096, D-099, D-100)
+- Every product has a drawn picture (`src/frontend/components/ui/ProductArt.tsx`) until it gets a photo.
+- Photos: an admin uploads one in the product's edit form (the server makes thumbnail, medium and large sizes and stores them in the database), and each cut can have its own photo. Or drop `<slug>.jpg` into `public/products/` and run the seed.
+- To find photos use `design/photo-search-list.md`; record each photo's source and licence in `CREDITS.md`.

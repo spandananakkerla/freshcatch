@@ -14,7 +14,7 @@ export default function AdminOrderDetailView({ order }: { order: AdminOrderDetai
   return (
     <>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/admin/orders">Orders</Link> › <span aria-current="page">#{order.id}</span></nav>
-      <div className="ttl"><h1>Order #{order.id}</h1><p>{when(order.createdAt)} · {order.storeName}{order.isDemo ? " · demo order" : ""}</p></div>
+      <div className="ttl"><h1>Order #{order.id}</h1><p>{when(order.createdAt)} · {order.storeName}</p></div>
       <div className="grid2">
         <div>
           <section className="card pad" aria-labelledby="ac-h">
@@ -47,6 +47,7 @@ export default function AdminOrderDetailView({ order }: { order: AdminOrderDetai
             <p><b>{order.customer.name}</b></p>
             <p className="muted">{order.customer.email}{order.customer.phone ? ` · ${order.customer.phone}` : ""}</p>
             <p style={{ marginTop: 8 }}>{[order.address.line1, order.address.area, order.address.city, order.address.pincode].filter(Boolean).join(", ")}</p>
+            {order.address.phone && <p style={{ marginTop: 4 }}><b>Delivery phone:</b> {order.address.phone.slice(0, 5)} {order.address.phone.slice(5)}</p>}
           </section>
           <section className="card pad">
             <h2>Delivery</h2>

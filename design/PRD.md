@@ -138,3 +138,14 @@ See `seo-sitemap-accessibility.md`.
 
 ## 9. Release phases
 Phases 1–8 as in `../PLAN.md` §5. Phase 2 and future items in `scope-review.md`.
+
+
+---
+
+## Update 2026-12-16 (what changed since this document was written)
+This document still describes the interim design in places. The built product differs as follows (decisions in `../DECISION_AUDIT_LOG.md`):
+- **Stores:** eight metro stores (Hyderabad, Bengaluru, Pune, Delhi, Kolkata, Mumbai, Chennai, Ahmedabad), each with its own fish sourcing and a delivery radius; a place outside every radius sees the nearest store and can browse it but cannot check out; the delivery address decides the store (D-087, D-088, D-095).
+- **Catalogue:** 23 products, three sizes of picture per uploaded photo, a picture per cut, drawn pictures until photos exist (D-096, D-099).
+- **Shopper:** password rules (D-091), required-field checks before any server call (D-090), cancel until packing starts with a required reason (D-093), reviews and ratings by delivered buyers with a "Customers say" summary (D-097, D-098), FAQ, Privacy and Accessibility pages.
+- **Admin:** picture upload for products and cuts; plain stock wording ("In store", "Reserved for orders", "Available", "Remove spoiled stock").
+- **Open decisions:** stock board vs the brief's "500 g drops 0.5 kg" (`stock-board-plan.md`), demo speed.

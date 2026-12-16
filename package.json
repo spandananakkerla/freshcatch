@@ -18,9 +18,14 @@
     "themes:check": "tsx scripts/check-themes.ts",
     "check:boundaries": "tsx scripts/check-boundaries.ts",
     "docs:model": "tsx scripts/gen-data-model.ts && node design/wireframes/build.mjs",
-    "check": "npm run typecheck && npm run check:boundaries && npm test && npm run themes:check"
+    "check": "npm run typecheck && npm run check:css && npm run check:boundaries && npm test && npm run themes:check",
+    "summaries:refresh": "tsx prisma/refresh-summaries.ts",
+    "photos:import": "tsx prisma/import-photos.ts",
+    "check:css": "node scripts/check-css.mjs",
+    "faq:sync": "tsx prisma/sync-faqs.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
@@ -29,6 +34,7 @@
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

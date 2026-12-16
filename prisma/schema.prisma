@@ -150,6 +150,7 @@ model User {
   tickets      SupportTicket[]
   chatSessions ChatSession[]
   storeAccess  StoreAssignment[]
+  reviews      Review[]
 }
 
 model Address {
@@ -162,6 +163,7 @@ model Address {
   pincode   String
   lat       Float?
   lng       Float?
+  phone     String? // the number the delivery partner may call (10 digits)
   isDefault Boolean @default(false)
 
   user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -184,6 +186,8 @@ model DarkStore {
   closeTime          String   @default("21:00")
   deliveryFeePaise   Int      @default(2900)
   minOrderPaise      Int      @default(19900)
+  slotCapacity       Int? // this store's slot limit; empty means use the global default (D-064, D-108)
+  gstin              String? // the store's GST number, shown on invoices (D-110)
   dailyStockTemplate Json // { "<productSlug>": grossGrams }
   theme              String? // store-level theme override (D-068); null = use the global theme
   isDemoGenerated    Boolean  @default(false)
@@ -218,7 +222,7 @@ model SlotTemplate {
   startTime     String // HH:MM
   endTime       String // HH:MM
   cutoffMinutes Int    @default(120)
-  capacity      Int    @default(10)
+  capacity      Int? // this slot's own limit; empty means use the store's, then the global default (D-064, D-108)
 
   darkStore DarkStore      @relation(fields: [darkStoreId], references: [id], onDelete: Cascade)
   instances SlotInstance[]
@@ -247,14 +251,18 @@ model Product {
   name        String
   category    Category
   description String
-  imageUrl    String?
+  imageUrl    String? // a file under /public/products, used when no uploaded image is set
   imageAlt    String?
+  imageId     Int? // an uploaded image (admin upload, D-099)
   active      Boolean  @default(true)
 
   tags    ProductTag[]
   cuts    ProductCut[]
   batches Batch[]
   topUps  TopUpMarker[]
+  reviews Review[]
+  summary ReviewSummary?
+  image   ProductImage? @relation(fields: [imageId], references: [id], onDelete: SetNull)
 
   @@index([category])
 }
@@ -280,10 +288,13 @@ model ProductCut {
   servesPer500gMax    Int     @default(3)
   piecesPer500gApprox Int?
   active              Boolean @default(true)
+  imageId             Int? // this cut's own picture; the product's picture is used when it has none
 
   product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  image      ProductImage? @relation(fields: [imageId], references: [id], onDelete: SetNull)
   cartItems  CartItem[]
   orderItems OrderItem[]
+  recipes    RecipeCache?
 
   @@unique([productId, cut])
 }
@@ -394,6 +405,8 @@ model Order {
   subtotalPaise    Int
   deliveryFeePaise Int           @default(0)
   totalPaise       Int
+  gstItemsPercent  Int           @default(0) // the GST rates this order was placed under (prices include GST), so later changes do not alter old invoices
+  gstFeesPercent   Int           @default(18)
   paymentMethod    PaymentMethod
   needsAttention   Boolean       @default(false)
   stockPending     Boolean       @default(false) // scheduled for a later day: stock is reserved when that day's stock arrives (D-075)
@@ -566,4 +579,60 @@ model AuditLog {
   at       DateTime @default(now())
 
   @@index([entity, entityId])
+}
+
+// Reviews and ratings (D-062, D-097). One review per customer per product, editable by its author.
+// A review is "verified" when orderItemId points at a delivered item of that product.
+model Review {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  productId   Int
+  orderItemId Int? // the delivered item that makes it a verified purchase
+  rating      Int // 1..5
+  text        String? // up to 500 characters
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([productId, createdAt])
+}
+
+// The "Customers say" summary for a product with 3 or more reviews (D-063). Rebuilt whenever a review changes.
+model ReviewSummary {
+  productId   Int      @id
+  summary     String
+  tags        Json // 3 to 4 short tags such as "Freshness: great"
+  reviewCount Int // how many reviews it was built from
+  aiGenerated Boolean // true only when written by the AI; otherwise a rule-based summary
+  updatedAt   DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+// An uploaded picture, stored in three sizes (D-099). Behind `src/backend/services/images.ts`, so the storage can
+// move to a file store later without touching the rest of the app.
+model ProductImage {
+  id        Int      @id @default(autoincrement())
+  mime      String // always image/webp (re-encoded on upload)
+  thumb     Bytes // 160 x 160, lists and the cart
+  medium    Bytes // 600 x 400, cards
+  large     Bytes // 1200 x 800, the product page
+  createdAt DateTime @default(now())
+
+  products Product[]
+  cuts     ProductCut[]
+}
+
+// Saved AI recipes, one row per product cut, so the AI is asked about a cut only once (D-063, D-105).
+model RecipeCache {
+  id           Int      @id @default(autoincrement())
+  productCutId Int      @unique
+  recipes      Json // exactly two recipes, each checked before saving
+  model        String
+  createdAt    DateTime @default(now())
+
+  productCut ProductCut @relation(fields: [productCutId], references: [id], onDelete: Cascade)
 }

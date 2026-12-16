@@ -1,3 +1,5 @@
+import type { CategoryKey } from "../labels";
+import type { GstLine, GstTotals } from "../rules/gst";
 import type { OrderStatusKey } from "../order-labels";
 
 // Data shapes for order history and order detail. The backend shapes them, the frontend renders them.
@@ -16,6 +18,7 @@ export interface OrderSummary {
 
 export interface OrderItemGroup {
   name: string;
+  category: CategoryKey;
   cutName: string;
   netG: number;
   packs: number;
@@ -25,6 +28,8 @@ export interface OrderItemGroup {
 
 export interface OrderDetail {
   id: number;
+  gstin: string | null; // the store's GST number
+  gst: { lines: GstLine[]; totals: GstTotals; itemsPercent: number; feesPercent: number };
   createdAt: Date;
   isDemo: boolean;
   scheduled: boolean; // placed for a later day; its stock is reserved when that day's stock arrives
@@ -40,7 +45,7 @@ export interface OrderDetail {
   payment: { method: string; provider: string | null; last4: string | null; status: string } | null;
   slotLabel: string; // "4–6 PM"
   slotDate: Date;
-  address: { label: string; line1: string; area: string | null; city: string; pincode: string };
+  address: { label: string; line1: string; area: string | null; city: string; pincode: string; phone: string | null };
 }
 
 export interface SavedAddress {
@@ -50,5 +55,6 @@ export interface SavedAddress {
   area: string | null;
   city: string;
   pincode: string;
+  phone: string | null;
   isDefault: boolean;
 }

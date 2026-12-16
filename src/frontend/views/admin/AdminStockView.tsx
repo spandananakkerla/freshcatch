@@ -11,7 +11,16 @@ export default function AdminStockView({ rows, storeName, isDemo }: { rows: Admi
   return (
     <>
       <div className="ttl"><h1>Daily stock</h1><p>{storeName}. Enter what arrived today, in kg of the whole animal or fish as received (gross). Fresh stock expires at the end of the day.</p></div>
-      {isDemo && <p className="banner">Demo mode adds the usual daily stock by itself on the first visit each day. You can still add, write off or correct stock here.</p>}
+      <p className="hint" style={{ margin: "0 0 12px" }}>The usual daily stock is added by itself on the first visit each day. You can still add stock, remove spoiled stock or correct a count here.</p>
+      <details className="card pad" style={{ marginBottom: 12 }}>
+        <summary><b>What do available, reserved and in store mean?</b></summary>
+        <ul style={{ display: "grid", gap: 4, marginTop: 8 }}>
+          <li><b>In store:</b> the stock physically in the store right now.</li>
+          <li><b>Reserved for orders:</b> the part of it already set aside for customers who have ordered but not yet received their order.</li>
+          <li><b>Available:</b> what is left for new orders (in store minus reserved).</li>
+          <li><b>Remove spoiled stock:</b> takes stock that has spoiled or gone missing off the list so the numbers stay true. Reserved stock cannot be removed.</li>
+        </ul>
+      </details>
 
       {planning.length > 0 && (
         <section className="card pad" aria-labelledby="plan-h">
@@ -28,7 +37,7 @@ export default function AdminStockView({ rows, storeName, isDemo }: { rows: Admi
           <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
             <h2 id={`p-${r.productId}`}>{r.name} <span className="muted" style={{ fontSize: 15, fontWeight: 400 }}>{CATEGORY_LABELS[r.category]}</span></h2>
             <p>
-              <b>{formatWeight(r.freeG)}</b> free · {formatWeight(r.reservedG)} promised · {formatWeight(r.onHandG)} on hand
+              <b>{formatWeight(r.freeG)}</b> available · {formatWeight(r.reservedG)} reserved for orders · {formatWeight(r.onHandG)} in store
               {r.tomorrowDemandG > 0 ? <> · <b>{formatWeight(r.tomorrowDemandG)}</b> needed for later</> : null}
             </p>
           </div>
@@ -37,7 +46,7 @@ export default function AdminStockView({ rows, storeName, isDemo }: { rows: Admi
             <div style={{ overflowX: "auto" }}>
               <table className="t">
                 <caption className="visually-hidden">Batches of {r.name}</caption>
-                <thead><tr><th scope="col">Batch</th><th scope="col">Landed</th><th scope="col">Origin</th><th scope="col" className="num">Received</th><th scope="col" className="num">On hand</th><th scope="col" className="num">Promised</th><th scope="col">Change</th></tr></thead>
+                <thead><tr><th scope="col">Batch</th><th scope="col">Landed</th><th scope="col">Origin</th><th scope="col" className="num">Received</th><th scope="col" className="num">In store</th><th scope="col" className="num">Reserved</th><th scope="col">Change</th></tr></thead>
                 <tbody>
                   {r.batches.map((b) => (
                     <tr key={b.id}>

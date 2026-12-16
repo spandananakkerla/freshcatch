@@ -1,4 +1,5 @@
 import { prisma } from "@/backend/db/client";
+import { imageSet } from "@/shared/images";
 import { cutLabel, type CategoryKey, type CutKey } from "@/shared/labels";
 import { MAX_CART_LINES, MAX_QTY_PER_LINE } from "@/shared/rules/limits";
 import type { CartLine, CartView, LineIssue } from "@/shared/types/cart";
@@ -53,6 +54,7 @@ export async function getCartView(userId: number, store: { id: number; deliveryF
       id: i.id,
       productId: p.id,
       slug: p.slug,
+      images: imageSet(i.productCut.imageId, null) ?? imageSet(p.imageId, p.imageUrl), // the cut's picture first
       name: p.name,
       category: p.category as CategoryKey,
       cutName: cutLabel(p.category as CategoryKey, i.productCut.cut as CutKey),

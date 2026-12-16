@@ -3,6 +3,8 @@
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { passwordProblem, passwordStrength } from "@/shared/rules/password";
+import { checkSignup } from "@/shared/rules/signup";
 
 // Only same-site relative paths are allowed as a post-login destination.
 function safeNext(next: string | undefined): string {
@@ -58,25 +60,39 @@ export function SignupForm({ next }: { next?: string }) {
   const [busy, setBusy] = useState(false);
   const errRef = useRef<HTMLDivElement>(null);
 
+  const [pw, setPw] = useState("");
+  const [who, setWho] = useState({ name: "", email: "" });
+  const live = pw ? passwordProblem(pw, who) : null; // shown as soon as the person stops typing a bad one
+
+  function showFieldErrors(fe: Record<string, string | undefined>) {
+    setFieldErrors(Object.fromEntries(Object.entries(fe).filter(([, v]) => v)) as Record<string, string>);
+    const first = (["name", "email", "password"] as const).find((f) => fe[f]);
+    if (first) requestAnimationFrame(() => document.getElementById(first)?.focus());
+  }
+
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
     setFieldErrors({});
-    setBusy(true);
     const form = new FormData(e.currentTarget);
+    const name = String(form.get("name"));
     const email = String(form.get("email"));
     const password = String(form.get("password"));
+    // Check on the page first: nothing is sent until the form is complete.
+    const found = checkSignup({ name, email, password });
+    if (Object.keys(found).length) { showFieldErrors(found); return; }
+    setBusy(true);
     const res = await fetch("/api/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: String(form.get("name")), email, password }),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
+      body: JSON.stringify({ name, email, password }),
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      const data = await res?.json().catch(() => ({}));
       setBusy(false);
-      setError(data.error ?? "Sign-up failed. Please try again.");
-      setFieldErrors(data.fieldErrors ?? {});
-      requestAnimationFrame(() => errRef.current?.focus());
+      // One message only: beside its field when the problem belongs to a field, otherwise at the top.
+      if (data?.fieldErrors && Object.keys(data.fieldErrors).length) showFieldErrors(data.fieldErrors);
+      else { setError(data?.error ?? "We could not create your account. Please check your connection and try again."); requestAnimationFrame(() => errRef.current?.focus()); }
       return;
     }
     const login = await signIn("credentials", { redirect: false, email, password });
@@ -98,18 +114,18 @@ export function SignupForm({ next }: { next?: string }) {
       )}
       <div className="field">
         <label htmlFor="name">Full name</label>
-        <input id="name" name="name" type="text" autoComplete="name" required aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "name-err" : undefined} />
+        <input id="name" name="name" type="text" autoComplete="name" required onChange={(e) => setWho((w) => ({ ...w, name: e.target.value }))} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "name-err" : undefined} />
         {fieldErrors.name && <span id="name-err" className="field-error">{fieldErrors.name}</span>}
       </div>
       <div className="field">
         <label htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" autoComplete="email" required aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email ? "email-err" : undefined} />
+        <input id="email" name="email" type="email" autoComplete="email" required onChange={(e) => setWho((w) => ({ ...w, email: e.target.value }))} aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email ? "email-err" : undefined} />
         {fieldErrors.email && <span id="email-err" className="field-error">{fieldErrors.email}</span>}
       </div>
       <div className="field">
         <label htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" autoComplete="new-password" required minLength={10} aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password ? "password-err password-hint" : "password-hint"} />
-        <span id="password-hint" className="hint">At least 10 characters.</span>
+        <input id="password" name="password" type="password" autoComplete="new-password" required value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password ? "password-err password-hint" : "password-hint"} />
+        <span id="password-hint" className="hint" aria-live="polite">{pw && !live ? `Strength: ${passwordStrength(pw)}. ` : ""}At least 10 characters; a few random words joined together work well.</span>
         {fieldErrors.password && <span id="password-err" className="field-error">{fieldErrors.password}</span>}
       </div>
       <button className="btn wide" type="submit" disabled={busy}>{busy ? "Creating account..." : "Create account"}</button>

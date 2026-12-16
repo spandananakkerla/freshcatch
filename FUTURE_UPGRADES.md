@@ -48,3 +48,20 @@ Split approved in D-039. Full triage and reasoning: `design/scope-review.md`.
 - [ ] Prisma 8 once it leaves release candidate (then remove the `effect` override if the upstream pin is fixed)
 - [ ] Update `design/PRD.md` and `design/ux-design.md` to the chosen design (they still describe the interim UI)
 - [ ] Demo-data script: reviews and review summaries join it when the reviews feature exists
+
+## Added 2026-12-16
+- **Move to Singapore (D-089).** New Neon databases (production and dev) in ap-southeast-1 and Vercel functions in sin1, so each query costs about 30 ms for users in India instead of about 240 ms. Needs new connection strings and a re-run of migrations and seed. Check first that the Vercel plan allows choosing the function region. Delete the US databases only after the new ones are verified.
+- **45 cities (D-087).** Add Gurugram ... Guwahati as entries in `prisma/seed-data.ts` (`stores`, each with fish sourcing). A local city list with instant suggestions as the user types.
+- **Cart kept per store.** Today the cart is shared across stores and rechecked against the new store's stock (D-088).
+- **Privacy page:** add the line that "Use my location" sends coordinates once to OpenStreetMap; it was removed from the location dialog.
+- **Stronger password checks (D-091).** A much bigger common-password list or a leaked-password check (for example the Have I Been Pwned range API, which sends only a hash prefix), optional two-step login, a "show password" toggle on signup, and password reset by email.
+- **City-based prices (D-092).** Prices differ by city in real life; today one price list serves all stores.
+- **Real-store delivery areas (D-095).** One store per metro with a 40-60 km radius is a demo simplification. A real business runs many small dark stores per city (about 3-8 km each), routes an order to the nearest store that has the stock, shows a delivery time based on distance, charges tiered delivery fees, and defines service areas by pincode or drawn zones with a real road-distance or map-routing service. It also needs rider capacity per store and a fallback when the nearest store is full.
+
+## Added 2026-12-16 (later)
+- **Image storage in Vercel Blob (D-099).** Pictures are rows in the database behind `src/backend/services/images.ts`. Move to a file store when there are hundreds of images or customer review photos; only that file changes.
+- **Review photos** (customers attach a picture to a review); needs the Blob storage above.
+- **Server-side product filtering** again if the catalogue grows to thousands of products; today the whole list (23) is filtered in the browser (D-099).
+- **Unused image cleanup:** uploaded pictures that were never saved with a product stay in the table; add a periodic cleanup.
+- **A second review summary in other languages** and a "most helpful" sort for reviews.
+- **Customer account deletion** (self-serve); today it is by support ticket (see the Privacy page).

@@ -9,6 +9,7 @@ export interface CartLine {
   id: number;
   productId: number;
   slug: string;
+  images: import("../images").ImageSet | null; // the cut's picture, else the product's
   name: string;
   category: CategoryKey;
   cutName: string;

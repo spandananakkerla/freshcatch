@@ -1,0 +1,87 @@
+import { createTicket, getUserOrders, searchKb, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
+import { escalateReply, loginReply, refusalReply, understand } from "@/shared/rules/jinn";
+import { detectLang, jinnText, type Lang } from "@/shared/rules/jinn-text";
+
+// Jinn without an AI key (D-020, D-104, D-115): the customer's words (English, Hindi or Hinglish) are matched to what they
+// want, the same tools are used, and the answer is written from a template in the same language. Everything it states
+// carries a source. What it does not know or may not do is declined politely, and what needs a person becomes a ticket.
+
+export interface Answer { reply: string; sources: SourceItem[]; ticketId?: number }
+export interface Who { id: number; name: string }
+
+const firstName = (n: string) => n.trim().split(/\s+/)[0] || "there";
+
+export async function answerWithoutAI(user: Who | null, store: StoreCtx | null, message: string): Promise<Answer> {
+  const u = understand(message);
+  const lang = detectLang(message);
+  const t = jinnText(lang);
+
+  switch (u.intent) {
+    case "injection":
+    case "offtopic":
+      return { reply: refusalReply(lang), sources: [] };
+    case "greeting":
+      return { reply: t.greeting(user ? firstName(user.name) : null), sources: [] };
+    case "thanks":
+      return { reply: t.thanks, sources: [] };
+
+    case "order": {
+      if (!user) return { reply: loginReply(lang), sources: [] };
+      const r = await getUserOrders(user.id, { order_id: u.orderId, limit: 1 });
+      if (r.sources.length === 0) return { reply: t.orderNone(u.orderId), sources: [] };
+      const id = r.sources[0].id;
+      const status = /Status: ([^.(]+)/.exec(r.text)?.[1]?.trim() ?? "in progress";
+      const slot = /Slot: ([^.]+)\./.exec(r.text)?.[1] ?? "";
+      return { reply: t.order(r.sources[0].title, status, slot, id), sources: r.sources };
+    }
+
+    case "stock": {
+      const r = await searchKb(store, { query: message, source: "catalogue", limit: 3 });
+      if (r.sources.length === 0) return notSure(user, message, lang);
+      const lines = r.text.split("\n\n").slice(0, 3).map((x) => x.replace(/^\[(PRD-\d+)\] ([^:]+): ([^.]+)\. Prices per kg: ([^.]*)\..*$/s, (_m, id, name, stock, prices) => `${name}: ${stock}, ${prices} [${id}]`));
+      return { reply: `${lines.join("\n")}
+${t.stockTail}${store ? "" : t.stockNoLocation}`, sources: r.sources };
+    }
+
+    case "slots":
+    case "policy":
+    case "recipe": {
+      const source = u.intent === "slots" ? "slots" : u.intent === "policy" ? "policy" : "recipes";
+      const r = await searchKb(store, { query: message, source, limit: 2 });
+      if (r.sources.length === 0) return notSure(user, message, lang);
+      const id = r.sources[0].id;
+      const body = r.text.split("\n\n")[0].replace(/^\[[A-Z]+-\d+\] /, "");
+      return { reply: `${body} [${id}]${u.intent === "recipe" ? "\nOpen the product page for the full steps." : ""}`, sources: r.sources.slice(0, 1) };
+    }
+
+    case "faq": {
+      // Slots, the FAQ, and the privacy and accessibility pages are all searched.
+      const r = await searchKb(store, { query: message, source: /\b(slot|slots|time|timing|timings|window)\b/i.test(message) ? "slots" : "all", limit: 2 });
+      const hits = r.sources.filter((x) => !x.id.startsWith("PRD-"));
+      if (hits.length === 0) return notSure(user, message, lang);
+      const blocks = r.text.split("\n\n").filter((b) => hits.some((h) => b.startsWith(`[${h.id}]`)));
+      const body = blocks[0].replace(/^\[[A-Z]+-\d+\] /, "");
+      const top = hits[0].id.startsWith("FAQ-") ? body.slice(body.indexOf("\n") + 1) : body; // an FAQ answer without its question line
+      const id = hits[0].id;
+      return { reply: `${top} [${id}]${hits[1] ? `
+${t.alsoLike} ${hits[1].title} [${hits[1].id}]` : ""}`, sources: hits };
+    }
+
+    case "complaint": {
+      if (!user) return { reply: `${t.complaintSorry} ${loginReply(lang)}`, sources: [] };
+      const tk = await createTicket(user.id, { category: u.priority === "HIGH" ? "QUALITY" : "ORDER_ISSUE", priority: u.priority, summary: message.slice(0, 140), details: message, order_id: u.orderId }, "AGENT_FALLBACK");
+      return { reply: t.complaint(u.orderId, tk.ticketId, u.priority === "HIGH"), sources: tk.sources, ticketId: tk.ticketId };
+    }
+
+    case "human":
+    case "unknown":
+    default:
+      return notSure(user, message, lang);
+  }
+}
+
+async function notSure(user: Who | null, message: string, lang: Lang): Promise<Answer> {
+  if (!user) return { reply: escalateReply(null, lang), sources: [] };
+  const t = await createTicket(user.id, { category: "UNANSWERED_QUESTION", priority: "NORMAL", summary: message.slice(0, 140), details: message }, "AGENT_FALLBACK");
+  return { reply: escalateReply(t.ticketId, lang), sources: t.sources, ticketId: t.ticketId };
+}

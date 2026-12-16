@@ -1,39 +1,35 @@
 import Link from "next/link";
-import PurchasePanel from "@/frontend/components/product/PurchasePanel";
+import ProductTop from "@/frontend/components/product/ProductTop";
 import ProductIcon from "@/frontend/components/ui/ProductIcon";
-import ProductImage from "@/frontend/components/ui/ProductImage";
 import StockBadge from "@/frontend/components/ui/StockBadge";
 import { formatRupees } from "@/shared/format";
 import { CATEGORY_LABELS, TAG_LABELS, cutLabel } from "@/shared/labels";
 import { grossForNetG } from "@/shared/rules/weights";
+import ProductReviews from "@/frontend/views/ProductReviews";
+import Stars from "@/frontend/components/ui/Stars";
 import type { ProductView } from "@/shared/types/catalogue";
+import type { CutRecipes } from "@/shared/rules/recipes";
+import type { ProductReviews as ReviewsData } from "@/shared/types/reviews";
 
-interface Props { product: ProductView; storeName: string | null; loggedIn: boolean; cleaningFeePaise: number }
+interface Props { product: ProductView; storeName: string | null; loggedIn: boolean; cleaningFeePaise: number; reviews: ReviewsData; recipes: Record<number, CutRecipes>; aiRecipes: boolean }
 
-export default function ProductDetailView({ product, storeName, loggedIn, cleaningFeePaise }: Props) {
+export default function ProductDetailView({ product, storeName, loggedIn, cleaningFeePaise, reviews, recipes, aiRecipes }: Props) {
   return (
     <div className="in page">
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> › <Link href="/products">Products</Link> › <Link href={`/products?category=${product.category}`}>{CATEGORY_LABELS[product.category]}</Link> › <span aria-current="page">{product.name}</span></nav>
 
-      <div className="pgrid2">
-        <div>
-          <div className="card" style={{ position: "relative", height: 340, overflow: "hidden", background: "var(--tile)" }}>
-            <ProductImage category={product.category} name={product.name} imageUrl={product.imageUrl} imageAlt={product.imageAlt} size={150} priority />
-          </div>
-          <div style={{ marginTop: 18 }}>
+      <ProductTop slug={product.slug} category={product.category} name={product.name} imageAlt={product.imageAlt} images={product.images} cuts={product.cuts} stockState={product.stockState} loggedIn={loggedIn} cleaningFeePaise={cleaningFeePaise} recipes={recipes} aiRecipes={aiRecipes}>
             <p className="upd">{CATEGORY_LABELS[product.category]}</p>
             <h1 style={{ fontSize: 38 }}>{product.name}</h1>
             <p className="muted" style={{ margin: "8px 0", fontSize: 17 }}>{product.description}</p>
+            {reviews.ratings.count > 0 && <p style={{ margin: "4px 0" }}><a href="#rev-h" style={{ textDecoration: "none", color: "inherit" }}><Stars value={reviews.ratings.average} /> <b>{reviews.ratings.average.toFixed(1)}</b> <span className="muted">({reviews.ratings.count} {reviews.ratings.count === 1 ? "review" : "reviews"})</span></a></p>}
             <p><StockBadge state={product.stockState} /> {storeName && <span className="muted">at {storeName}</span>}</p>
             {product.tags.length > 0 && (
               <ul aria-label="Good for">
                 {product.tags.map((t) => <li key={t} className="tag2">{TAG_LABELS[t]}</li>)}
               </ul>
             )}
-          </div>
-        </div>
-        <PurchasePanel category={product.category} slug={product.slug} cuts={product.cuts} stockState={product.stockState} loggedIn={loggedIn} cleaningFeePaise={cleaningFeePaise} />
-      </div>
+      </ProductTop>
 
       <section className="sec">
         <h2>Weight guide: gross and net</h2>
@@ -67,6 +63,8 @@ export default function ProductDetailView({ product, storeName, loggedIn, cleani
           </table>
         </div>
       </section>
+
+      <ProductReviews slug={product.slug} data={reviews} />
 
       <section className="sec">
         <h2>Why you can trust it</h2>

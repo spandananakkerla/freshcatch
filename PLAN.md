@@ -204,14 +204,14 @@ Red-team test cases: role change, prompt-injection inside order notes or FAQ tex
 - Fonts load only for the active theme (next/font per theme). Product art uses themeable SVG icons by default; photos are layered where available (D-049).
 
 ## 5. Build phases
-Status (end of 2026-12-14, updated): decisions D-001 to D-086. **Phases 1, 2 and 3 are done. Phase 5 (admin) is partly done (slice 1, D-079). Phase 4 is partly done (order history, detail, demo stage advance).** Design A (Forest Ledger) is built with a theme system (A and B). The app is deployed: private GitHub repo, Vercel, Neon (production and a separate dev database, section 5c). A production smoke test passed (41 HTTP checks, `logs/2026-12-14/session-03_deploy-neon-and-production-smoke-test.md`). Not verified: a same-day order and the automatic stage advance on the live site (slots were closed at the time), the first Vercel deploy that runs migrations (commit c14259f), keyboard and screen-reader behaviour.
-Earlier text about "Remaining Phase 2 work" is obsolete: the style was chosen (D-067), applied, and Phase 3 was built (D-071 to D-077). Photos are parked until the end (D-082).
+Status (end of 2026-12-16): decisions D-001 to D-100. **Phases 1, 2 and 3 are done. Phase 4 is mostly done (history, detail, stages, customer cancel; Order again and invoice remain). Phase 5 (admin) is partly done (slice 1, D-079, plus image upload D-099). Reviews, ratings and the review summary are done (D-097, D-098); the FAQ, Privacy and Accessibility pages are done.** Design A (Forest Ledger) is built with a theme system. A requirements scorecard against the contest brief is in `design/requirements-scorecard.md`.
+Earlier text about "Remaining Phase 2 work" is obsolete: the style was chosen (D-067), applied, and Phase 3 was built (D-071 to D-077). Product pictures: drawn pictures for all 23 products now, real photos to be downloaded by the owner (D-096, D-100).
 1. **Foundation (done)**: project, Prisma schema, migrations, seed (stores, slots, 12-15 products with photos, FAQs, admin and demo users), `.env.example`, README.
 2. **Auth and catalogue (done)**: signup/login, product list, search/filter, product page.
 3. **Cart and checkout (done)**: DB cart, slot picker, atomic reservation, fake payments (all four methods), failure paths.
 4. **Orders and tracker (partly done: history, detail, demo stage advance; Order again and invoice still to do)**: history, timeline, live and demo modes, simulated map.
-5. **Admin (slice 1 done: dashboard, orders, daily stock, products; the rest is section 5d item 4)**: inventory, catalogue, slots, orders, butcher station, tickets, FAQ editor.
-6. **FAQ page and AI agent**: accordion FAQ, adapter, full and fallback modes, tools, citations, guardrails, rate limits.
+5. **Admin (slice 1 done: dashboard, orders, daily stock, products with picture upload; the rest is section 5d)**: inventory, catalogue, slots, orders, butcher station, tickets, FAQ editor.
+6. **FAQ page (done) and AI agent Jinn (next)**: adapter, full and fallback modes, tools, citations, guardrails, rate limits.
 7. **Hardening**: tests (weight/price maths, concurrency of reservations, payment failure, guardrail red-team), accessibility, responsive checks.
 8. **Deploy (first deploy done on 2026-12-14, section 5c; smoke test, CREDITS and demo script still to do)**: Vercel + Neon, env secrets, smoke test, `CREDITS.md`, README, demo script.
 
@@ -254,20 +254,50 @@ Earlier text about "Remaining Phase 2 work" is obsolete: the style was chosen (D
 - **Demo data (planned, not built):** customers tagged `@demo.freshcatch.test`, order history generated with the app's own rules (reviews later), idempotent and removable. Claude runs it on dev. On production only the owner runs it, with `npm run demo:seed:prod` after typing PRODUCTION. Data is never mirrored automatically.
 - **DNS:** the owner's router refuses `*.neon.tech`; a Windows per-domain rule fixes it (D-084; note in `C:\dev-notes\system-changes\`).
 
-## 5d. To do, in order (as of end of 2026-12-14)
-0. Check the Vercel build log of commit c14259f (migration lines present, Build Command override off).
-1. Same-day order and stage-advance test on dev in the morning IST (today's slots reopen after midnight).
-2. Demo-data script: plan, build, run on dev, check the numbers; the owner runs production.
-3. Decide about the three test rows in live data (`smoke.*` user, `isolation.*` user, cancelled order 1) and whether Preview builds should stop sharing the live database.
-4. Admin: slots and settings, butcher station, support tickets, FAQ editor, appearance picker, assigning admins to stores, demo reset (guarded so it cannot run on production by accident).
-5. Order again and printable invoice; address book page.
-6. Jinn and the FAQ page; footer pages /privacy and /accessibility (all three still 404).
-7. Reviews, review summary, AI recipe (demo reviews join the demo-data script).
-8. Hardening (phase 7): axe, keyboard and screen reader, concurrency and payment-failure tests, Jinn red-team suite; update PRD and UX docs to the chosen design.
-9. Change the public seed passwords before sharing the link; the photos decision comes last (D-082).
+## 5d. To do, in order (as of end of 2026-12-16)
+**Waiting on the owner**
+- Stock board decision C / B / A on Wednesday evening (`design/stock-board-plan.md`; do not build before it).
+- #5 demo speed: decided B, the demo stops at Placed (D-101); nothing more on it until Thursday morning 2026-12-17.
+- Thursday 2026-12-17: remove the "Test cards" hint from checkout and move the numbers to the README (#20).
+- Download product photos with `design/photo-search-list.md` (D-100).
+- An Anthropic API key (optional; without it each AI feature uses its labelled fallback). **Reminders: Thursday 2026-12-17 evening and Friday 2026-12-18 morning.**
+
+**Built and not yet seen in a browser** (checked through the API and unit tests): the location dialog and "Use my location", the cancel button, the review form and summary, the picture changing with the cut, browser-side list filtering, the admin photo upload form, the busy indicators.
+
+**Next to build (in this order)**
+1. ~~Jinn~~: built on 2026-12-16 (D-104), basic mode verified through the API; the chat window and the AI mode still to be verified. Still to add for Jinn: show a customer's chat tickets in the admin (with the ticket screens), and run the AI mode through the red-team list once a key exists.
+2. ~~AI recipe for the cut~~: built on 2026-12-16 (D-105); hand-written recipes verified, AI generation untested (needs a key). **Product list as cards / Board switch** (O-16): waiting for the owner's go, best after photos (2 recipes, up to 5 steps each, cached per product and cut; hand-written recipes without a key; D-063).
+3. ~~Phone number~~: built (D-106).: ask at checkout, or hide the field.
+4. ~~Archive products (#25)~~: closed, the hide switch is enough (D-103). **Invoice** done (D-102).
+5. **Admin rest:** (slots and settings: done, D-108), butcher station, support tickets, FAQ editor, theme picker, assigning admins to stores, a guarded demo reset.
+6. **Order again**; address book page. (The printable invoice is done, D-102.)
+7. **Wording sweep** of the admin pages so only the footer line says "demo" (#8); **more testing** (#26: keyboard, screen reader, small screens, double clicks, back button).
+8. **Demo data** for dev and live (customers, orders, reviews; guarded script; the owner runs production) and the **6-minute demo script** with a pre-flight checklist.
+9. **Production catch-up:** migrations (automatic on deploy) and the seed run by the owner after a host check; clean the test rows on live (O-2); decide on the Preview database (O-3); change the public seed passwords (O-4).
+10. **Docs:** update `design/PRD.md` and `design/ux-design.md` to the built design (addenda added 2026-12-16), fill `CREDITS.md` as photos arrive.
+11. **Hardening (phase 7):** axe, concurrency and payment-failure tests, Jinn red-team suite.
+
+**Parked for later** (`FUTURE_UPGRADES.md`): 45 cities, Singapore region, cart kept per store, city-based prices, real-store delivery areas, stronger password checks, image storage in Vercel Blob.
+
+## 5e. Owner's observations, round 2 (2026-12-16), taken one at a time
+1. Reviews: only a customer who ordered that product may review it: **decided, delivered only (D-109), already built**. 2. **Photos added: imported (see below).** 3. WCAG AAA and an accessibility page (answer given; page exists; honest claim wording to be decided). 4. Invoice layout and GST: **done (D-110)**: tax invoice with GSTIN, HSN/SAC, CGST and SGST, rates configurable, "includes GST" on checkout and the order page. 5. One review per customer per product with an explicit Edit button: **done (D-111)**. 6. Checkout fields checked as the person leaves them: **done (D-111)**. 7. Order stage timing rule: **done (D-112)**. 8. Slot limit configuration: **built (D-108)**: admin page "Slots and settings", the slot's own limit, then the store's, then the global default. 9. FAQ questions on cancellation and refunds: **done (D-113)**. 10. Jinn must answer delivery-slot questions: **done (D-115)**. 11. FAQ page rebuilt from an analysis of the project: **done (D-114)**, customer FAQ, 62 questions. 12-15. **Done (D-115), AI paths still untested without a key:** Jinn reads and cites the FAQ, privacy and accessibility pages, stock, slots and recipes; warm tone and opening greeting; English, Hindi and Hinglish (option C). Jinn politely declines what it does not know or is out of scope, and tickets what needs a person.
+
+## 5f. Assessment criteria: the six things (D-107)
+The product is assessed end to end. Status on 2026-12-16 and what is missing:
+
+| # | Criterion | Have | Missing |
+|---|---|---|---|
+| 01 | **Grounded**: answers from the store's own data and shows where they came from | Jinn answers only from tools over the FAQ, catalogue and the customer's own orders, every fact cites a source id that is checked in code (D-104); review summary and recipes are labelled by what produced them | AI mode not yet exercised (no key) |
+| 02 | **Connected**: reaches real apps and databases over MCP and automated flows | Postgres (Neon) through Prisma; Jinn's tools are in-process | **An MCP server** exposing the same tools; **automated flows** (for example: low stock or a new ticket notifies a real app; a scheduled job); the owner to choose which real app |
+| 03 | **Evaluated**: an eval set and traces prove it works | Unit tests including red-team cases for the rules | **An eval set** for Jinn (questions with expected behaviour: grounded, cited, refused, escalated), a runner with a score report, and **traces** (each chat turn: tools called, sources, verdict, latency, tokens, cost) stored and viewable |
+| 04 | **Secured**: survives red-teaming (injection, leakage, secrets, runaway cost) | Injection and leakage checks, per-user rate limits, secrets only in env files, review text and tool results treated as data | A **daily spend cap and cost tracking** with a kill switch, a red-team run against the AI mode, a secrets scan before every push |
+| 05 | **Deployed**: live URL with logs and fallbacks | Vercel site live, `/api/health`, structured logs, no-key fallbacks everywhere, AI failure falls back to the basic mode | Push this session's work; an admin view of logs and traces; the production seed |
+| 06 | **Explained**: defend the stack, the data and the model choice (6-minute question session) | Every decision has its reason in `DECISION_AUDIT_LOG.md`; **`design/technology-choices.md`** compares every technology used with the alternatives, pros and cons (D-114) | A **"defend the project" document**: short answers on why Next.js, Postgres on Neon, Prisma, the folder split, Haiku 5.5 and fallbacks, the data model (gross and net), money in paise, security choices |
+
+Proposed order (awaiting the owner): push and deploy, then 03 evals and traces, 02 MCP and automated flows, 04 cost cap and red-team, then the admin features (tickets, FAQ editor, assigning admins, roles and permissions, slots and settings, butcher station, Order again), then demo data and the demo script, then 06 the defend document.
 
 ## 6. Items still needing your confirmation
-None open in design. All answered items are in `DECISION_AUDIT_LOG.md` (D-001 to D-086); the small open choices are section 5d, items 0 to 3. The low-stock top-up cap is confirmed as one +50% top-up per product, per store, per day (D-044).
+None open in design. All answered items are in `DECISION_AUDIT_LOG.md` (D-001 to D-100); the open choices and owner actions are at the top of section 5d and in the log's "Open items at the end of 2026-12-16". The low-stock top-up cap is confirmed as one +50% top-up per product, per store, per day (D-044).
 
 ## 7. Additions folded in after plan approval
 - Delivery fee and minimum order value per store, item-level cut notes, address book, privacy notice page, printable invoice view, automated tests, `/api/health` + structured logs, `SITE_INDEXABLE` flag, UTC storage with Asia/Kolkata display (D-037).

@@ -11,9 +11,10 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Enter a city or a 6-digit pincode." }, { status: 400 });
 
   try {
-    const body = await resolveLocation(parsed.data);
+    const { browse, ...where } = parsed.data;
+    const body = await resolveLocation(where);
     const res = NextResponse.json(body);
-    if (body.serviceable) res.cookies.set(STORE_COOKIE, String(body.store.id), { path: "/", maxAge: STORE_COOKIE_MAX_AGE, sameSite: "lax" });
+    if (body.serviceable || browse) res.cookies.set(STORE_COOKIE, String(body.store.id), { path: "/", maxAge: STORE_COOKIE_MAX_AGE, sameSite: "lax" });
     return res;
   } catch (e) {
     if (e instanceof LocationError) return NextResponse.json({ error: e.message }, { status: e.status });
