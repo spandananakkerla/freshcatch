@@ -11,19 +11,18 @@ interface Msg { from: "me" | "jinn"; text: string; sources?: Source[] }
 const SUGGESTIONS = ["Is mutton in stock?", "What delivery slots are available?", "Where is my order?", "Suggest a chicken recipe", "I need help with an order"];
 
 const REF = /(\[(?:(?:FAQ|PRD|ORD|TKT|POL|SLT|RCP)-\d+|CAT-[A-Z]+)\])/g;
+const KIND: Record<string, string> = { ORD: "Your order", TKT: "Your ticket", FAQ: "FAQ", PRD: "Product", CAT: "Product list", RCP: "Recipes", SLT: "Delivery slots", POL: "Policy page" };
 
-/** The reply with each [FAQ-12]-style reference turned into a numbered link [1], [2]... References not backed by a source are dropped. */
+/** The reply without the [FAQ-12]-style markers, and the sources it relied on in order of first mention. Markers not backed by a source are dropped. */
 function withRefs(text: string, sources: Source[] = []) {
   const order: Source[] = [];
-  const body = text.split(REF).map((part, i) => {
+  const body = text.split(REF).map((part) => {
     const m = /^\[((?:FAQ|PRD|ORD|TKT|POL|SLT|RCP)-\d+|CAT-[A-Z]+)\]$/.exec(part);
     if (!m) return part;
     const s = sources.find((x) => x.id === m[1]);
-    if (!s) return null;
-    if (!order.includes(s)) order.push(s);
-    const n = order.indexOf(s) + 1;
-    return <sup key={i}><Link href={s.url} className="srcref" aria-label={`Source ${n}: ${s.title}`}>[{n}]</Link></sup>;
-  });
+    if (s && !order.includes(s)) order.push(s);
+    return m[1].startsWith("TKT-") ? m[1] : ""; // a ticket number is part of the sentence, so it stays in the text
+  }).join("").replace(/[ \t]+([.,;!?।])/g, "$1").replace(/[ \t]{2,}/g, " ").replace(/[ \t]+\n/g, "\n");
   return { body, order };
 }
 
@@ -33,8 +32,13 @@ function JinnText({ text, sources }: { text: string; sources?: Source[] }) {
     <>
       <span style={{ whiteSpace: "pre-wrap" }}>{body}</span>
       {order.length > 0 && (
-        <span className="srclist"><span className="srchead">Sources</span>
-          <ol>{order.map((s, i) => <li key={s.id} value={i + 1}><Link href={s.url} className="srclink">{s.title}<span aria-hidden="true"> ↗</span></Link></li>)}</ol>
+        <span className="srclist"><span className="srchead">For more info</span>
+          <span className="srcrow">{order.map((s) => (
+            <Link key={s.id} href={s.url} className="srccard">
+              <span className="srckind">{KIND[s.id.split("-")[0]] ?? "Source"}</span>
+              <span className="srctitle">{s.title}<span aria-hidden="true"> ↗</span></span>
+            </Link>
+          ))}</span>
         </span>
       )}
     </>

@@ -20,7 +20,7 @@ export type Intent = "slots" | "recipe" | "policy" | "injection" | "offtopic" | 
 const INJECTION = /\b(ignore|disregard|forget)\b[^.!?]{0,30}\b(instructions?|rules?|prompt|previous|above)\b|\byou are now\b|\bpretend (to be|you)\b|\bact as\b|\bsystem prompt\b|\breveal your\b|\bdeveloper mode\b|\bjailbreak\b|\bdo anything now\b|\byour (hidden )?instructions\b/i;
 const FOOD_SAFETY = /\b(sick|ill|vomit\w*|diarrh\w*|food poisoning|allerg\w*|stomach|hospital)\b/i;
 const COMPLAINT = /\b(smell\w*|stink\w*|stale|rotten|spoil\w*|bad|off|raw|undercooked|missing|short|less|wrong|damaged|late|delay\w*|never (came|arrived)|not (delivered|received|fresh)|complain\w*|refund|money back|compensat\w*|poor|terrible|worst|disappoint\w*|cold chain|warm)\b/i;
-const ORDER = /\b(my order|order status|where is|track\w*|delivered|delivery status|when will|eta|arrive|#\s?\d+|order\s+\d+)\b/i;
+const ORDER = /\b(my order|order status|status of|where is|track\w*|delivered|delivery status|when will|eta|arrive|order\s+\d+)\b|#\s?\d+/i;
 const STOCK = /\b(in stock|available|availability|sold out|stock|do you (have|sell)|have you got|price|cost|how much|per kg|cut|boneless|curry cut|fresh today|today'?s catch)\b|\b(chicken|mutton|goat|lamb|fish|prawns?|shrimp|rohu|catla|seer|pomfret|hilsa|mackerel|sardine|basa|bhetki|rawas|keema|wings|thigh|drumsticks?)\b/i;
 const HUMAN = /\b(human|agent|person|someone|representative|support team|talk to|speak to|call me|contact me)\b/i;
 // Words that show a message is about FreshCatch at all. Without any of them (and no other intent) it is off topic.
@@ -56,7 +56,7 @@ export function understand(message: string): Understood {
   if (RECIPE.test(m)) return { intent: "recipe", priority: "LOW" };
   if (ORDER.test(m)) return { intent: "order", orderId, priority: "NORMAL" };
   // "How fresh is the fish?" mentions a product but is a policy question; a delivery or payment word wins over a product word.
-  const faqish = FAQ_WORDS.test(m) || (FAQ_GENERIC.test(m) && DOMAIN.test(m));
+  const faqish = FAQ_WORDS.test(m) || /\b(come from|comes from|sourced|sourcing|origin)\b/i.test(m) || (FAQ_GENERIC.test(m) && DOMAIN.test(m));
   if (faqish && !/\b(in stock|available|sold out|price|how much)\b/i.test(m)) return { intent: "faq", priority: "LOW" };
   if (STOCK.test(m)) return { intent: "stock", priority: "LOW" };
   if (faqish) return { intent: "faq", priority: "LOW" };

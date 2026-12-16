@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { formatRupees } from "@/shared/format";
-import { BANKS, DECLINED_TEST_CARD, SUCCESS_TEST_CARD, WALLET_LABELS, WALLET_PROVIDERS, type WalletProvider } from "@/shared/rules/payment";
+import { BANKS, WALLET_LABELS, WALLET_PROVIDERS, type WalletProvider } from "@/shared/rules/payment";
 import { checkCheckoutForm, type CheckoutField } from "@/shared/rules/checkout-form";
 import { formatPhone } from "@/shared/rules/phone";
 import { PinIcon } from "@/frontend/components/ui/ProductIcon";
@@ -294,7 +294,7 @@ export default function CheckoutForm(p: Props) {
                 <input id="cexp" value={card.expiry} onChange={(e) => { setCard({ ...card, expiry: fixExpiry(e.target.value) }); clear("cardExpiry"); }} inputMode="numeric" autoComplete="cc-exp" placeholder="12/30" {...bad("cardExpiry")} />{err("cardExpiry")}</div>
               <div className="field"><label htmlFor="ccvv">CVV</label>
                 <input id="ccvv" type="password" value={card.cvv} onChange={(e) => { setCard({ ...card, cvv: e.target.value.replace(/\D/g, "").slice(0, 4) }); clear("cardCvv"); }} inputMode="numeric" autoComplete="cc-csc" {...bad("cardCvv")} />{err("cardCvv")}</div>
-              <p className="hint span2">Test cards: {SUCCESS_TEST_CARD.replace(/(.{4})/g, "$1 ").trim()} succeeds, {DECLINED_TEST_CARD.replace(/(.{4})/g, "$1 ").trim()} is declined. Use any future expiry and any CVV. We never store the card number.</p>
+              <p className="hint span2">We never store the card number.</p>
             </div>
           )}
           {method === "WALLET" && (

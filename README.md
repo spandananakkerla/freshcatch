@@ -21,7 +21,8 @@ Project documents:
 - GST: prices include GST; food items 0% and fees 18% by default (editable); a tax invoice with the store GSTIN, HSN/SAC and CGST/SGST (D-110).
 - Admin "Slots and settings" page: slot limit globally, per store and per slot, plus cleaning fee, delivery fee, minimum order, radius and slot cutoffs (D-108).
 - A customer FAQ of 62 questions in 13 groups (D-114) and a technology-choices document, `design/technology-choices.md`.
-- Not built yet: the phone number, the rest of the admin (slots and settings, butcher station, tickets, FAQ editor, theme picker, assigning admins, demo reset), Order again, and the demo-data script. Product photos are to be downloaded by the owner (`design/photo-search-list.md`). The ordered to-do list is in `PLAN.md` section 5d; the requirements scorecard is `design/requirements-scorecard.md`.
+- Added 2026-12-16 to 2026-12-17: Jinn answers slots, policies, in-stock products, category lists, recipes and orders with source cards and in English, Hindi and Hinglish; Jinn traces and a 48-case eval set (D-117, D-125); Jinn on/off, guest access and message limits in the admin (D-119); order stages that follow the delivery slot (D-112); reviews for delivered buyers with an edit card (D-109, D-111); a full-screen busy card when placing an order (D-126); live at https://freshcatch-fawn.vercel.app/ in Singapore (D-120, D-121).
+- Not built yet: the rest of the admin (butcher station, support ticket screens, FAQ editor, roles and permissions, theme picker, assigning admins, demo reset), Order again, the MCP server and automated flows, the AI spend cap, the demo-data script and demo script. The ordered to-do list is in `PLAN.md` section 5d; open items are at the end of `DECISION_AUDIT_LOG.md`.
 
 ## Project structure
 Front end and back end live in separate folders of the one Next.js app (D-072). `npm run check:boundaries` fails if they cross.
@@ -80,6 +81,12 @@ Start over with `npm run db:reset` followed by `npm run db:seed`. **Only ever on
 - Production and Preview currently share the live database. Never test destructive things on a Preview deployment.
 - If your router DNS refuses `*.neon.tech` (P1001 on every Prisma command), add a per-domain DNS rule; see `C:\dev-notes\system-changes\` on the owner's machine.
 
+## Test cards (for the demo presenter, not shown on the site)
+Card payments are simulated. In the card form use any name, any future expiry (for example 12/30) and any 3 digit CVV:
+- `4111 1111 1111 1111` succeeds.
+- `4000 0000 0000 0002` is declined ("Your bank declined this payment...").
+Wallets, netbanking and cash on delivery always succeed. The card number is checked and never stored; only the last four digits are kept.
+
 ## Test accounts (fictional, seeded)
 | Role | Email | Password |
 |---|---|---|
@@ -104,6 +111,9 @@ Override with `SEED_ADMIN_PASSWORD` and `SEED_CUSTOMER_PASSWORD` before seeding 
 | `npm run faq:sync` | Adds and updates only the FAQs from the seed data (matched by question); nothing else is reset. Safe to repeat, also on production |
 | `npm run photos:import` | Attaches the photos in `photos-inbox/` to products and cuts by file name (`hilsa.jpg`, `hilsa-currycut.jpg`; see the header of `prisma/import-photos.ts`). Safe to repeat |
 | `npm run summaries:refresh` | Rebuilds the "Customers say" summary of every product with 3 or more reviews (AI when `ANTHROPIC_API_KEY` is set, otherwise rule-based). Safe to repeat |
+| `npm run evals` | Runs Jinn's 48-case eval set through the real chat pipeline (AI when a key is set, otherwise the basic mode) and writes a report to `logs/evals/`. Creates `eval.jinn@freshcatch.test`; run only on dev or after a host check |
+| `node scripts/setup-database.mjs <host start>` | Loads a fresh database: migrations, seed, FAQs and photos. Stops unless the host in `DATABASE_URL` and `DIRECT_DATABASE_URL` starts with what you typed |
+| `npx tsx prisma/<script>.ts --flag` | In PowerShell, `npm run x -- --flag` loses the `--`; run seeds and syncs this way when a flag is needed (`seed.ts --force`, `sync-faqs.ts --prune`) |
 | `npm run vercel-build` | What Vercel runs: migrate (Production only), then build. Do not run locally against production |
 
 ## Modes

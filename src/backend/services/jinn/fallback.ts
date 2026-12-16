@@ -1,4 +1,4 @@
-import { createTicket, getUserOrders, searchKb, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
+import { coverage, createTicket, getUserOrders, searchKb, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
 import { escalateReply, loginReply, refusalReply, understand } from "@/shared/rules/jinn";
 import { detectLang, jinnText, type Lang } from "@/shared/rules/jinn-text";
 
@@ -8,6 +8,10 @@ import { detectLang, jinnText, type Lang } from "@/shared/rules/jinn-text";
 
 export interface Answer { reply: string; sources: SourceItem[]; ticketId?: number }
 export interface Who { id: number; name: string }
+
+/** How much of the question an answer must cover before the basic mode gives it (see `coverage`). */
+const MIN_COVERAGE = 0.85;
+const NOT_PRODUCT_TOPIC = /\b(app|apps|application|website|offers?|discounts?|coupons?|promo\w*|membership|subscriptions?|loyalty|careers?|jobs?|franchise|wholesale|bulk|gifts?|corporate|catering|restaurants?|hotels?|partner\w*|vendors?|suppliers?)\b/i;
 
 const firstName = (n: string) => n.trim().split(/\s+/)[0] || "there";
 
@@ -37,11 +41,16 @@ export async function answerWithoutAI(user: Who | null, store: StoreCtx | null, 
 
     case "stock": {
       const r = await searchKb(store, { query: message, source: "catalogue", limit: 3, minScore: 2 });
-      if (r.sources.length === 0) return { reply: t.noProduct, sources: [] }; // not something we sell: say so kindly, no ticket needed
+      // Nothing matched. A food we do not sell gets a kind "we don't sell that"; a question about something else of FreshCatch's
+      // (the app, offers, bulk or corporate orders...) is not a product question, so a person answers it.
+      if (r.sources.length === 0) return NOT_PRODUCT_TOPIC.test(message) ? notSure(user, message, lang) : { reply: t.noProduct, sources: [] };
+      if (lang === "en" && coverage(message, r.text) < MIN_COVERAGE) return notSure(user, message, lang); // a product word alone is not an answer to the question
       const cat = r.sources.find((x) => x.id.startsWith("CAT-"));
       if (cat) {
         const body = r.text.split("\n\n").find((b) => b.startsWith(`[${cat.id}]`))!.replace(/^\[[A-Z-]+\] /, "").replace(/ The product list page.*$/, "").replace(/\.$/, "");
-        return { reply: `${t.catIntro(body)} [${cat.id}]\n${t.catOpen}`, sources: [cat] };
+        const colon = body.indexOf(": ");
+        const items = body.slice(colon + 2).split("; "); // "Goat Mutton from ₹780/kg", one per product
+        return { reply: `${t.catIntro(body.slice(0, colon))} [${cat.id}]\n${items.map((i) => `• ${i}`).join("\n")}\n${t.catOpen}`, sources: [cat] };
       }
       const lines = r.text.split("\n\n").slice(0, 3).map((x) => x.replace(/^\[(PRD-\d+)\] ([^:]+): ([^.]+)\. Prices per kg: ([^.]*)\..*$/s, (_m, id, name, stock, prices) => `${name}: ${stock}, ${prices} [${id}]`));
       return { reply: `${lines.join("\n")}
@@ -53,7 +62,7 @@ ${t.stockTail}${store ? "" : t.stockNoLocation}`, sources: r.sources };
     case "recipe": {
       const source = u.intent === "slots" ? "slots" : u.intent === "policy" ? "policy" : "recipes";
       const r = await searchKb(store, { query: message, source, limit: 2 });
-      if (r.sources.length === 0) return notSure(user, message, lang);
+      if (r.sources.length === 0) return u.intent === "recipe" ? { reply: t.noRecipe, sources: [] } : notSure(user, message, lang); // a recipe for something we do not sell needs no person
       const id = r.sources[0].id;
       const blocks = r.text.split("\n\n").map((b) => b.replace(/^\[[A-Z]+-\d+\] /, ""));
       if (u.intent === "slots") {
@@ -77,15 +86,17 @@ ${t.stockTail}${store ? "" : t.stockNoLocation}`, sources: r.sources };
 
     case "faq": {
       // Slots, the FAQ, and the privacy and accessibility pages are all searched.
-      const r = await searchKb(store, { query: message, source: "faq", limit: 2 });
-      const hits = r.sources.filter((x) => !x.id.startsWith("PRD-"));
-      if (hits.length === 0) return notSure(user, message, lang);
-      const blocks = r.text.split("\n\n").filter((b) => hits.some((h) => b.startsWith(`[${h.id}]`)));
-      const body = blocks[0].replace(/^\[[A-Z]+-\d+\] /, "");
+      const r = await searchKb(store, { query: message, source: "faq", limit: 5 });
+      const found = r.sources.filter((x) => !x.id.startsWith("PRD-")).map((h) => ({ h, block: r.text.split("\n\n").find((b) => b.startsWith(`[${h.id}]`)) ?? "" }));
+      if (found.length === 0) return notSure(user, message, lang);
+      // The best-fitting FAQ, not just the first keyword match: the one that covers most of what was asked.
+      const ranked = found.map((f, i) => ({ ...f, c: coverage(message, f.block), i })).sort((a, b) => b.c - a.c || a.i - b.i);
+      if (lang === "en" && ranked[0].c < MIN_COVERAGE) return notSure(user, message, lang); // in scope, but not something Jinn knows: a person decides
+      const hits = ranked.map((f) => f.h);
+      const body = ranked[0].block.replace(/^\[[A-Z]+-\d+\] /, "");
       const top = hits[0].id.startsWith("FAQ-") ? body.slice(body.indexOf("\n") + 1) : body; // an FAQ answer without its question line
       const id = hits[0].id;
-      return { reply: `${top} [${id}]${hits[1] ? `
-${t.alsoLike} ${hits[1].title} [${hits[1].id}]` : ""}`, sources: hits };
+      return { reply: `${top} [${id}]${hits[1] ? `\n${t.alsoLike} ${hits[1].title} [${hits[1].id}]` : ""}`, sources: hits.slice(0, 2) };
     }
 
     case "complaint": {

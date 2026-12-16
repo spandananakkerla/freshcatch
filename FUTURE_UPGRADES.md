@@ -65,3 +65,17 @@ Split approved in D-039. Full triage and reasoning: `design/scope-review.md`.
 - **Unused image cleanup:** uploaded pictures that were never saved with a product stay in the table; add a periodic cleanup.
 - **A second review summary in other languages** and a "most helpful" sort for reviews.
 - **Customer account deletion** (self-serve); today it is by support ticket (see the Privacy page).
+
+## Added 2026-12-17
+- **Jinn, warmer FAQ answers.** A short polite opener before an FAQ answer (for example "I'm sorry, you can't change the slot after ordering yet, but here is what you can do:") added in Jinn only, without editing the FAQ text.
+- **Jinn, tidier live-slot answer.** "Today: all slots closed. Tomorrow: 8 to 10 AM (8 places left), 10 AM to 12 PM (10)..." instead of one long sentence.
+- **Jinn for guests** (setting `chat_guest_access`, now in the admin). Only after the daily AI spend cap exists; guests cannot get orders or tickets.
+- **Daily AI spend cap and cost tracking with a kill switch** (criterion 04). The trace table already stores tokens and an estimated cost (`src/shared/rules/jinn-cost.ts`); a cap needs a daily total, a setting and a switch.
+- **MCP server and automated flows** (criterion 02): expose Jinn's three tools over MCP; a low-stock or new-ticket flow that notifies a real app; the owner chooses the app.
+- **Shared rate limits and caches** (Redis or similar). Chat and signup limits and the short caches are per server instance today.
+- **Error and uptime monitoring**, and a retention rule for `ChatTrace` rows (they store customers' messages; the Privacy page says so).
+- **Remove the unused Neon Auth service** ("Managed Better Auth" was switched on with the new Singapore database; this app does not use it) and delete the unused old US database once the owner confirms its name.
+- **Preview deployments** still share the old US database (D-085); give them their own.
+- **Eval set in CI** (`npm run evals` against a throwaway database) and AI-mode evals once a key exists; add the owner's own demo questions as they appear.
+- **Jinn answer quality in the basic mode** is keyword-based with a coverage check (D-125); it fails safe (a ticket) but will ticket unusual rewordings. The AI mode is the real answer engine.
+

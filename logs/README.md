@@ -13,6 +13,10 @@ logs/
     session-03_deploy-neon-and-production-smoke-test.md
   2026-12-16/
     session-01_cities-reviews-images-faq-and-fixes.md
+  2026-12-17/
+    session-01_singapore-jinn-observations-and-deploy.md
+  evals/
+    jinn-evals-<date>-<mode>.md   (reports written by npm run evals)
 ```
 - Folder: the date the session ended (`YYYY-MM-DD`). A session that spans midnight is filed under its end date and says so in its header (the 2026-12-16 session began on 2026-12-15). Exception: session 03 of 2026-12-14 ran past midnight and stays with that day's other sessions.
 - File: `session-NN_short-topic.md`, numbered per day from 01.
