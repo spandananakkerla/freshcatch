@@ -41,7 +41,7 @@ export default function HomeView({ storeName, slots, products, selectedCategory:
               <Link href="/faq" className="btn onhero">How it works</Link>
             </div>
           </div>
-          <div className="slotpanel">
+          <div className="slotpanel" id="slots" style={{ scrollMarginTop: 90 }}>
             <h3>Delivery slots</h3>
             {slots ? (
               <>

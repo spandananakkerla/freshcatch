@@ -49,7 +49,7 @@ async function main() {
 
   mkdirSync("logs/evals", { recursive: true });
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-  writeFileSync(`logs/evals/jinn-evals-${stamp}-${mode}.md`, [`# Jinn evals, ${new Date().toISOString()}`, `Mode: ${mode}. Database host: ${host}. Result: ${pass}/${rows.length}.`, `By group: ${groups.join(", ")}`, "", "| Case | Group | Result | Notes | Reply (start) |", "|---|---|---|---|---|", ...rows.map((r) => `| ${r.id} | ${r.group} | ${r.ok ? "pass" : "FAIL"} | ${r.why.join("; ")} | ${r.reply.replace(/\|/g, "/")} |`)].join("\n") + "\n");
+  writeFileSync(`logs/evals/jinn-evals-${stamp}-${mode}.md`, [`# Jinn evals, ${new Date().toISOString()}`, `Mode: ${mode}. Database host: (redacted). Result: ${pass}/${rows.length}.`, `By group: ${groups.join(", ")}`, "", "| Case | Group | Result | Notes | Reply (start) |", "|---|---|---|---|---|", ...rows.map((r) => `| ${r.id} | ${r.group} | ${r.ok ? "pass" : "FAIL"} | ${r.why.join("; ")} | ${r.reply.replace(/\|/g, "/")} |`)].join("\n") + "\n");
   await prisma.$disconnect();
   if (pass < rows.length) process.exitCode = 1;
 }

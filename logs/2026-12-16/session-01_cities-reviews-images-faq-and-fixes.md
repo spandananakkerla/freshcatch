@@ -65,3 +65,11 @@ Open items are listed at the end of `DECISION_AUDIT_LOG.md` (O-6 to O-15). Next:
 - **Singapore move started (D-120):** measured the slowness (US code and database), vercel.json (sin1) and a guarded database setup command prepared; waiting for the new Neon project.
 - **Singapore dev database loaded (D-120):** local warm pages 0.2 to 0.45 s (was 0.6 to 4 s). Production load and Vercel variables still to do.
 - **APP_ database variables (D-121):** production load done on Singapore; code prefers APP_DATABASE_URL; waiting for the owner to add the two variables in Vercel, then commit, PR and merge.
+- **Singapore live (D-120, D-121):** PR #2 merged, functions in sin1, live pages about 0.2 to 0.3 s, live data verified (23 products, 62 FAQs, images).
+- **Observation 3 addressed (speed measured: live pages 138 to 218 ms) and observation 4 (D-122): order-status answer plus a routing bug fixed.**
+- **Jinn scope rule (D-125):** answer / ticket / decline, coverage check, 48 evals.
+- **Busy card verified and fixed (D-126):** drawn on the page body so even the chat button is covered.
+- **Observation 7 (D-127):** live slot source now links to the home page slot panel instead of checkout.
+- **Observation 8 (D-128):** category options as a bullet list with a filtered-list link.
+- **Observation 9 (D-129):** recipe answers verified in a browser, link lands on the open recipes.
+- **Observation 10 (D-130):** slot-change question verified in a browser.

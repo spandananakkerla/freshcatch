@@ -20,6 +20,23 @@ const STOP = new Set(["the", "and", "for", "are", "you", "your", "can", "does", 
 const tokens = (q: string) => [...new Set(q.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((t) => t.length >= 3 && !STOP.has(t)))];
 const CATEGORY_WORDS: Record<string, string> = { chicken: "CHICKEN", mutton: "MUTTON", goat: "MUTTON", lamb: "MUTTON", fish: "FISH", prawn: "PRAWNS", prawns: "PRAWNS", shrimp: "PRAWNS" };
 
+// Words that carry no topic by themselves: they never decide whether an answer fits the question.
+const NEUTRAL = new Set(["time", "stock", "available", "availability", "price", "prices", "cost", "much", "today", "tomorrow", "have", "sell", "options", "option", "list", "types", "kinds", "show", "items", "fresh", "please", "want", "need", "like", "know", "give", "buy", "freshcatch", "right", "now", "currently", "some", "more", "about", "also", "just", "still", "ever", "does", "work", "works", "happen", "happens", "possible", "allowed", "accept", "accepted", "come", "comes", "take", "takes", "support", "mean", "means"]);
+
+/**
+ * How much of what the customer asked an answer actually covers (0 to 1): the share of their topic words found in the
+ * answer's text (matched on the first 5 letters, so "delivering" finds "delivery"). The basic mode answers only when this
+ * is high; otherwise the question is inside FreshCatch's scope but outside what Jinn knows, and goes to a person.
+ */
+export function coverage(query: string, answerText: string): number {
+  const toks = tokens(query).filter((t) => !NEUTRAL.has(t));
+  if (toks.length === 0) return 1;
+  const hay = answerText.toLowerCase();
+  // "chicken" and "mutton" are meat, "prawns" are seafood: an answer about meat or fish covers the product word
+  const meaty = /meat|fish|seafood|chicken|mutton|prawn/.test(hay);
+  return toks.filter((t) => hay.includes(t.slice(0, 5)) || (CATEGORY_WORDS[t] !== undefined && meaty)).length / toks.length;
+}
+
 async function searchFaq(query: string, limit: number): Promise<{ text: string; src: SourceItem; score: number }[]> {
   const toks = tokens(query);
   if (toks.length === 0) return [];
@@ -97,7 +114,7 @@ async function slotHit(store: StoreCtx | null): Promise<Hit | null> {
   if (!store) return { score: 6, src: { id: "SLT-0", title: "Delivery slots (FAQ)", url: "/faq" }, text: "Delivery slots depend on the store. The customer has not set a location yet. Each day has five two-hour slots (8-10 AM, 10 AM-12 PM, 12-2 PM, 2-4 PM, 4-6 PM); the exact ones open depend on the store, so ask them to set their location." };
   const d = await getSlotDays(store.id);
   const lines = d.days.map((day) => `${day.word}: ${day.slots.map((s) => `${s.label} ${s.status === "OPEN" ? `open (${s.placesLeft} places left)` : s.status === "FULL" ? "full" : "closed"}`).join("; ")}`);
-  return { score: 6, src: { id: `SLT-${store.id}`, title: `Live slot availability at ${store.name}`, url: "/checkout" }, text: `Delivery slots at ${store.name}. Today's slots close shortly before they start; tomorrow's stay open until full.\n${lines.join("\n")}` };
+  return { score: 6, src: { id: `SLT-${store.id}`, title: `Live slot availability at ${store.name}`, url: "/#slots" }, text: `Delivery slots at ${store.name}. Today's slots close shortly before they start; tomorrow's stay open until full.\n${lines.join("\n")}` };
 }
 
 /** Recipe ideas for matching products that are available now (the same ideas shown on the product page). */

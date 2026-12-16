@@ -4,7 +4,7 @@ Decisions referenced as D-xxx are in `DECISION_AUDIT_LOG.md`. Nothing is built u
 
 ## 0. Stack and environments
 - Next.js (App Router, TypeScript), PostgreSQL on Neon, Prisma, Auth.js (credentials) (D-003/4/5).
-- Local: `.env` + `npm run dev`, `prisma migrate dev`, `npm run seed`. Public demo: Vercel + Neon (D-018).
+- Local: `.env` + `npm run dev`, `prisma migrate dev`, `npm run seed`. Public demo: Vercel + Neon (D-018), both in Singapore since 2026-12-17 (D-120, D-121): functions pinned to `sin1` in `vercel.json`; production database `neondb` and local database `freshcatch_dev` in the same Neon project; the app prefers `APP_DATABASE_URL` and the build `APP_DIRECT_DATABASE_URL` over the locked Neon-managed variables; `node scripts/setup-database.mjs <host start>` loads a fresh database.
 - Config flags: `TRACKING_MODE=live|demo` (D-013/14), `ANTHROPIC_API_KEY` (optional, D-020), per-stage demo delays.
 - Money in integer paise. Weights in integer grams.
 
@@ -254,33 +254,38 @@ Earlier text about "Remaining Phase 2 work" is obsolete: the style was chosen (D
 - **Demo data (planned, not built):** customers tagged `@demo.freshcatch.test`, order history generated with the app's own rules (reviews later), idempotent and removable. Claude runs it on dev. On production only the owner runs it, with `npm run demo:seed:prod` after typing PRODUCTION. Data is never mirrored automatically.
 - **DNS:** the owner's router refuses `*.neon.tech`; a Windows per-domain rule fixes it (D-084; note in `C:\dev-notes\system-changes\`).
 
-## 5d. To do, in order (as of end of 2026-12-16)
-**Waiting on the owner**
-- Stock board decision C / B / A on Wednesday evening (`design/stock-board-plan.md`; do not build before it).
-- #5 demo speed: decided B, the demo stops at Placed (D-101); nothing more on it until Thursday morning 2026-12-17.
-- Thursday 2026-12-17: remove the "Test cards" hint from checkout and move the numbers to the README (#20).
-- Download product photos with `design/photo-search-list.md` (D-100).
-- An Anthropic API key (optional; without it each AI feature uses its labelled fallback). **Reminders: Thursday 2026-12-17 evening and Friday 2026-12-18 morning.**
+## 5d. To do, in order (as of 2026-12-17, after the second deploy)
+**Live now:** https://freshcatch-fawn.vercel.app/ runs in Singapore (functions `sin1`, Neon `ap-southeast-1`), with everything from rounds 1 to 3 below (PR #1 and PR #2 merged; D-116, D-120, D-121).
 
-**Built and not yet seen in a browser** (checked through the API and unit tests): the location dialog and "Use my location", the cancel button, the review form and summary, the picture changing with the cut, browser-side list filtering, the admin photo upload form, the busy indicators.
+**Due today or waiting on the owner**
+- **Thursday 2026-12-17 (today):** demo speed question (parked since D-101; ask the owner) and the stock board decision C / B / A (`design/stock-board-plan.md`, was due Wednesday evening; do not build before it). The "Test cards" hint is removed from checkout (the two numbers are now in the README, O-8 closed).
+- **Reminders for the Anthropic API key:** Thursday 2026-12-17 evening and Friday 2026-12-18 morning. Without a key every AI feature uses its labelled fallback; with one, run `npm run evals` against the AI mode and run the red-team list (criteria 03 and 04).
+- Owner testing round: `design/test-checklist.md` (sections 1 to 11), including what was never seen in a browser. Report one observation at a time.
+- Small choices waiting for the owner: a warmer opener for FAQ answers in Jinn; a tidier layout for the live-slot text in Jinn's answer (Today closed / Tomorrow five slots with places left); the product page heading "Recipe ideas for whole" (reads better as "for whole chicken" or just "Recipe ideas"); product list as cards (O-16).
+- Photo sources and licences for `CREDITS.md` (O-10). Choose the real app for the MCP server (criterion 02).
+- Old US production database: unused, still there. Delete only after the owner confirms its exact name (O-17).
 
-**Next to build (in this order)**
-1. ~~Jinn~~: built on 2026-12-16 (D-104), basic mode verified through the API; the chat window and the AI mode still to be verified. Still to add for Jinn: show a customer's chat tickets in the admin (with the ticket screens), and run the AI mode through the red-team list once a key exists.
-2. ~~AI recipe for the cut~~: built on 2026-12-16 (D-105); hand-written recipes verified, AI generation untested (needs a key). **Product list as cards / Board switch** (O-16): waiting for the owner's go, best after photos (2 recipes, up to 5 steps each, cached per product and cut; hand-written recipes without a key; D-063).
-3. ~~Phone number~~: built (D-106).: ask at checkout, or hide the field.
-4. ~~Archive products (#25)~~: closed, the hide switch is enough (D-103). **Invoice** done (D-102).
-5. **Admin rest:** (slots and settings: done, D-108), butcher station, support tickets, FAQ editor, theme picker, assigning admins to stores, a guarded demo reset.
-6. **Order again**; address book page. (The printable invoice is done, D-102.)
-7. **Wording sweep** of the admin pages so only the footer line says "demo" (#8); **more testing** (#26: keyboard, screen reader, small screens, double clicks, back button).
-8. **Demo data** for dev and live (customers, orders, reviews; guarded script; the owner runs production) and the **6-minute demo script** with a pre-flight checklist.
-9. **Production catch-up:** migrations (automatic on deploy) and the seed run by the owner after a host check; clean the test rows on live (O-2); decide on the Preview database (O-3); change the public seed passwords (O-4).
-10. **Docs:** update `design/PRD.md` and `design/ux-design.md` to the built design (addenda added 2026-12-16), fill `CREDITS.md` as photos arrive.
-11. **Hardening (phase 7):** axe, concurrency and payment-failure tests, Jinn red-team suite.
+**Built and seen working in a browser:** Jinn chat window with source cards (slots, mutton options, recipes, order status, slot-change, tickets), the busy card on Place order, the admin Jinn traces page, the Jinn settings block, the checkout fields and review edit card, the admin settings page, the invoice and order pages (earlier rounds).
+**Still never seen in a browser:** "Use my location" permission prompt, the invoice print preview, the cancel button flow end to end, the admin image upload form, review writing on a delivered order, the AI mode of everything.
 
-**Parked for later** (`FUTURE_UPGRADES.md`): 45 cities, Singapore region, cart kept per store, city-based prices, real-store delivery areas, stronger password checks, image storage in Vercel Blob.
+**Next to build (in this order, owner to confirm)**
+1. Fix whatever the owner's testing finds.
+2. **Criteria work (D-107):** 04 daily AI spend cap with cost tracking and kill switch, then a red-team run; 02 MCP server exposing Jinn's tools plus automated flows (owner picks the real app); AI-mode evals once the key exists; 06 the "defend the project" document (`design/technology-choices.md` is the base; it is kept out of git on purpose).
+3. **Admin rest:** roles and permissions (open question: only a head admin edits products, prices and global settings?), support ticket screens (including Jinn tickets), FAQ editor, assigning admins to stores, butcher station, theme picker, a guarded demo reset.
+4. **Order again** and an address book page.
+5. **Demo data** (a customer with an already delivered order so the review can be written live; reviews; guarded script) and the **6-minute demo script** with a pre-flight checklist: open the live site once beforehand (cold start 1 to 2 s), log in, check Jinn is on, check the slot limits.
+6. **Wording sweep** of the admin pages so only the footer line says "demo"; **more testing** (keyboard, screen reader, small screens, double clicks, back button) and an automated accessibility check before the Accessibility page claims more.
+7. **Docs:** update `design/PRD.md` and `design/ux-design.md` to the built design; `CREDITS.md` as photo sources arrive.
+8. **Production hygiene:** change the public seed passwords (O-4), clean test rows on live (O-2), decide on the Preview database (O-3).
+9. **Hardening (phase 7):** axe, concurrency and payment-failure tests, Jinn red-team suite against the AI mode.
+
+**Parked for later** (`FUTURE_UPGRADES.md`): 45 cities, cart kept per store, city-based prices, real-store delivery areas, stronger password checks, image storage in Vercel Blob, guest access to Jinn, shared rate limits (Redis), a warmer Jinn opener, error monitoring.
 
 ## 5e. Owner's observations, round 2 (2026-12-16), taken one at a time
 1. Reviews: only a customer who ordered that product may review it: **decided, delivered only (D-109), already built**. 2. **Photos added: imported (see below).** 3. WCAG AAA and an accessibility page (answer given; page exists; honest claim wording to be decided). 4. Invoice layout and GST: **done (D-110)**: tax invoice with GSTIN, HSN/SAC, CGST and SGST, rates configurable, "includes GST" on checkout and the order page. 5. One review per customer per product with an explicit Edit button: **done (D-111)**. 6. Checkout fields checked as the person leaves them: **done (D-111)**. 7. Order stage timing rule: **done (D-112)**. 8. Slot limit configuration: **built (D-108)**: admin page "Slots and settings", the slot's own limit, then the store's, then the global default. 9. FAQ questions on cancellation and refunds: **done (D-113)**. 10. Jinn must answer delivery-slot questions: **done (D-115)**. 11. FAQ page rebuilt from an analysis of the project: **done (D-114)**, customer FAQ, 62 questions. 12-15. **Done (D-115), AI paths still untested without a key:** Jinn reads and cites the FAQ, privacy and accessibility pages, stock, slots and recipes; warm tone and opening greeting; English, Hindi and Hinglish (option C). Jinn politely declines what it does not know or is out of scope, and tickets what needs a person.
+
+## 5e-3. Owner's observations, round 3 (2026-12-16 to 2026-12-17), taken one at a time
+All ten answered and confirmed one by one: 1 chat only when logged in (D-118) plus Jinn settings in the admin (D-119, D-125 scope rule follows from the owner's direction); 2 and 3 speed: measured, moved to Singapore, live pages 138 to 218 ms (D-120, D-121); 4 order-status answer plus a routing bug fixed (D-122); 5 sources as link cards headed "For more info", pani puri gets a kind decline with no ticket (D-123, D-124); 6 full-screen busy card (D-126); 7 live slot source links to the home page, not checkout (D-127); 8 category options as a list with a filtered-list link (D-128); 9 recipes list and link to the open recipes (D-129); 10 slot change answered from the FAQ (D-130). Rule set by the owner for Jinn: in scope and known, answer; in scope and unknown, ticket; outside FreshCatch, decline kindly (D-125).
 
 ## 5f. Assessment criteria: the six things (D-107)
 The product is assessed end to end. Status on 2026-12-16 and what is missing:
@@ -291,7 +296,7 @@ The product is assessed end to end. Status on 2026-12-16 and what is missing:
 | 02 | **Connected**: reaches real apps and databases over MCP and automated flows | Postgres (Neon) through Prisma; Jinn's tools are in-process | **An MCP server** exposing the same tools; **automated flows** (for example: low stock or a new ticket notifies a real app; a scheduled job); the owner to choose which real app |
 | 03 | **Evaluated** (eval set and traces built, D-117; AI mode run pending key): an eval set and traces prove it works | Unit tests including red-team cases for the rules | **An eval set** for Jinn (questions with expected behaviour: grounded, cited, refused, escalated), a runner with a score report, and **traces** (each chat turn: tools called, sources, verdict, latency, tokens, cost) stored and viewable |
 | 04 | **Secured**: survives red-teaming (injection, leakage, secrets, runaway cost) | Injection and leakage checks, per-user rate limits, secrets only in env files, review text and tool results treated as data | A **daily spend cap and cost tracking** with a kill switch, a red-team run against the AI mode, a secrets scan before every push |
-| 05 | **Deployed**: live URL with logs and fallbacks | Vercel site live, `/api/health`, structured logs, no-key fallbacks everywhere, AI failure falls back to the basic mode | Push this session's work; an admin view of logs and traces; the production seed |
+| 05 | **Deployed**: live URL with logs and fallbacks | Vercel site live, `/api/health`, structured logs, no-key fallbacks everywhere, AI failure falls back to the basic mode | Done: both pushes deployed, production seeded, Singapore, admin Jinn traces page (D-116, D-117, D-120). Missing: error monitoring |
 | 06 | **Explained**: defend the stack, the data and the model choice (6-minute question session) | Every decision has its reason in `DECISION_AUDIT_LOG.md`; **`design/technology-choices.md`** compares every technology used with the alternatives, pros and cons (D-114) | A **"defend the project" document**: short answers on why Next.js, Postgres on Neon, Prisma, the folder split, Haiku 5.5 and fallbacks, the data model (gross and net), money in paise, security choices |
 
 Proposed order (awaiting the owner): push and deploy, then 03 evals and traces, 02 MCP and automated flows, 04 cost cap and red-team, then the admin features (tickets, FAQ editor, assigning admins, roles and permissions, slots and settings, butcher station, Order again), then demo data and the demo script, then 06 the defend document.
