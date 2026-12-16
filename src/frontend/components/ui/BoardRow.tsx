@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ProductView } from "@/shared/types/catalogue";
 import { formatRupees } from "@/shared/format";
 import { STORE_TIME_ZONE } from "@/shared/rules/time";
-import ProductIcon, { kindForCategory } from "@/frontend/components/ui/ProductIcon";
+import { ProductThumb } from "@/frontend/components/ui/ProductImage";
 
 export function formatLanded(d: Date | null): string {
   if (!d) return "Not landed today";
@@ -22,7 +22,7 @@ export default function BoardRow({ p }: { p: ProductView }) {
   const landed = formatLanded(p.landedAt);
   return (
     <li className="tr v2">
-      <span className="ib"><ProductIcon kind={kindForCategory(p.category)} mode="line" size={30} /></span>
+      <span className="ib"><ProductThumb slug={p.slug} category={p.category} name={p.name} images={p.images} /></span>
       <div className="nm">
         <b><Link href={`/products/${p.slug}`}>{p.name}</Link></b>
         <span>{[p.origin, p.landedAt ? `landed ${landed}` : null].filter(Boolean).join(" · ") || " "}</span>

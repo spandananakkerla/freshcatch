@@ -42,7 +42,7 @@ export function ReceiveForm({ productId, name }: { productId: number; name: stri
   );
 }
 
-/** Write off spoiled stock or correct the count of one batch. */
+/** Remove spoiled stock or correct the count of one batch. */
 export function BatchActions({ batch, name }: { batch: AdminBatchRow; name: string }) {
   const router = useRouter();
   const [mode, setMode] = useState<"WASTE" | "CORRECT" | null>(null);
@@ -64,14 +64,14 @@ export function BatchActions({ batch, name }: { batch: AdminBatchRow; name: stri
   if (!mode) {
     return (
       <span style={{ display: "inline-flex", gap: 8 }}>
-        <button type="button" className="linkbtn" onClick={() => setMode("WASTE")} aria-label={`Write off ${name} batch ${batch.id}`}>Write off</button>
+        <button type="button" className="linkbtn" onClick={() => setMode("WASTE")} aria-label={`Remove spoiled stock from ${name} batch ${batch.id}`}>Remove spoiled stock</button>
         <button type="button" className="linkbtn" onClick={() => setMode("CORRECT")} aria-label={`Correct count of ${name} batch ${batch.id}`}>Correct count</button>
       </span>
     );
   }
   return (
-    <form onSubmit={submit} className="mini" aria-label={mode === "WASTE" ? "Write off stock" : "Correct stock count"}>
-      <div className="field"><label htmlFor={`a-${batch.id}`}>{mode === "WASTE" ? "Write off (kg)" : "Count now (kg)"}</label><input id={`a-${batch.id}`} inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} /></div>
+    <form onSubmit={submit} className="mini" aria-label={mode === "WASTE" ? "Remove spoiled stock" : "Correct stock count"}>
+      <div className="field"><label htmlFor={`a-${batch.id}`}>{mode === "WASTE" ? "Remove (kg)" : "Count now (kg)"}</label><input id={`a-${batch.id}`} inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} /></div>
       <div className="field"><label htmlFor={`r-${batch.id}`}>Reason</label><input id={`r-${batch.id}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={120} style={{ width: 170 }} /></div>
       <button className="btn" type="submit" disabled={busy}>Save</button>
       <button className="btn out" type="button" onClick={() => { setMode(null); setErr(null); }}>Cancel</button>

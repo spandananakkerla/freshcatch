@@ -7,9 +7,9 @@ import type { OrderDetail } from "./orders";
 export interface AdminStore { id: number; name: string; city: string }
 export interface AdminContext { stores: AdminStore[]; current: AdminStore | null }
 
-export interface AdminCutRow { id: number; cut: CutKey; pricePerKgPaise: number; yieldPercent: number; servesMin: number; servesMax: number; active: boolean }
+export interface AdminCutRow { id: number; cut: CutKey; pricePerKgPaise: number; yieldPercent: number; servesMin: number; servesMax: number; active: boolean; imageId: number | null }
 export interface AdminProductRow { id: number; slug: string; name: string; category: CategoryKey; active: boolean; cuts: AdminCutRow[] }
-export interface AdminProductDetail extends AdminProductRow { description: string; tags: TagKey[] }
+export interface AdminProductDetail extends AdminProductRow { description: string; imageUrl: string | null; imageId: number | null; tags: TagKey[] }
 
 export interface AdminBatchRow { id: number; origin: string | null; supplier: string | null; landedAt: Date | null; grossReceived: number; onHandG: number; reservedG: number }
 export interface AdminStockRow {
@@ -56,4 +56,12 @@ export interface DashboardData {
   slotFill: { label: string; booked: number; capacity: number }[];
   lowStock: { name: string; freeG: number }[];
   noStockToday: string[]; // products with no stock entered today
+}
+
+// Slots and settings (D-108)
+export interface AdminSlotSetting { id: number; start: string; end: string; label: string; cutoffMinutes: number; capacity: number | null }
+export interface AdminSettings {
+  global: { slotCapacity: number | null; cleaningFeePaise: number; gstItemsPercent: number; gstFeesPercent: number };
+  store: { id: number; name: string; slotCapacity: number | null; deliveryFeePaise: number; minOrderPaise: number; serviceRadiusKm: number; gstin: string | null };
+  slots: AdminSlotSetting[];
 }

@@ -18,7 +18,7 @@ export default function SiteHeader({ user, cartCount, location, siteName }: Prop
     <header className="hdr">
       <div className="in">
         <Link href="/" className="logo" aria-label={`${siteName} home`}><span className="mark"><LogoMark /></span>{siteName}</Link>
-        {location && <LocationControl currentName={location.storeName} needsPrompt={location.needsPrompt} />}
+        {location && <LocationControl currentName={location.storeName} needsPrompt={location.needsPrompt} cartCount={cartCount} />}
         <form action="/products" role="search" className="search" aria-label="Search products">
           <SearchIcon />
           <label htmlFor="hq" className="visually-hidden">Search products</label>

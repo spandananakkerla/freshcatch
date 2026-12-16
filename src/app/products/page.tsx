@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import ProductsView, { CUT_FILTER_OPTIONS, type ProductFilterState } from "@/frontend/views/ProductsView";
+import ProductsView from "@/frontend/views/ProductsView";
 import { listProducts } from "@/backend/services/catalogue";
 import { getStoreChoice } from "@/backend/services/store";
-import { isCategory, isTag } from "@/shared/labels";
+import { filtersFromParams } from "@/shared/rules/product-filter";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -12,27 +12,14 @@ export const metadata: Metadata = {
 };
 
 type SP = Record<string, string | string[] | undefined>;
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const { store } = await getStoreChoice();
-
-  const cutParam = one(sp.cut);
-  const sortParam = one(sp.sort);
-  const maxParam = Number(one(sp.max));
-  const filters: ProductFilterState = {
-    q: one(sp.q)?.slice(0, 80),
-    category: isCategory(one(sp.category)) ? (one(sp.category) as ProductFilterState["category"]) : undefined,
-    tag: isTag(one(sp.tag)) ? (one(sp.tag) as ProductFilterState["tag"]) : undefined,
-    cut: CUT_FILTER_OPTIONS.find((c) => c === cutParam),
-    inStockOnly: one(sp.instock) === "1",
-    maxPrice: maxParam > 0 ? maxParam : undefined,
-    sort: sortParam === "price-asc" || sortParam === "price-desc" || sortParam === "landed" ? sortParam : "name",
-  };
-
-  const products = store
-    ? await listProducts(store, { q: filters.q, category: filters.category, tag: filters.tag, cut: filters.cut, inStockOnly: filters.inStockOnly, maxPricePerKgRupees: filters.maxPrice, sort: filters.sort })
-    : [];
+  // The whole list is sent once; the page filters it in the browser (D-099). The address still says which filters apply.
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) { const one = Array.isArray(v) ? v[0] : v; if (one !== undefined) params.set(k, one); }
+  const filters = filtersFromParams(params);
+  const products = store ? await listProducts(store, { sort: "name" }) : [];
   return <ProductsView storeName={store?.name ?? null} products={products} filters={filters} />;
 }

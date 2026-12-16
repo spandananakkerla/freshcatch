@@ -1,3 +1,4 @@
+import type { ImageSet } from "../images";
 import type { CategoryKey, CutKey, TagKey } from "../labels";
 
 // Data shapes for the product catalogue. The backend produces them and the frontend renders them.
@@ -16,6 +17,8 @@ export interface CutView {
   /** Largest net weight (g) orderable right now from this store's stock, 0 if sold out. */
   maxNetG: number;
   available: boolean; // at least a 250 g pack can be fulfilled
+  /** This cut's own picture; null means the product's picture is shown. */
+  images: ImageSet | null;
 }
 
 export interface ProductView {
@@ -26,6 +29,8 @@ export interface ProductView {
   description: string;
   imageUrl: string | null;
   imageAlt: string | null;
+  /** The product picture in its three sizes; null means the drawing is shown. */
+  images: ImageSet | null;
   tags: TagKey[];
   cuts: CutView[];
   fromPricePerKgPaise: number;

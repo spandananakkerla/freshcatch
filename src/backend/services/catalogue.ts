@@ -1,6 +1,7 @@
 import { prisma } from "@/backend/db/client";
 import type { CategoryKey, CutKey, TagKey } from "@/shared/labels";
 import type { CutView, ProductFilters, ProductView, StockState } from "@/shared/types/catalogue";
+import { imageSet } from "@/shared/images";
 import { istToday } from "@/shared/rules/time";
 import { grossForNetG, maxNetFromGross } from "@/shared/rules/weights";
 
@@ -44,6 +45,7 @@ async function loadProducts(store: StoreForStock | null, where: Record<string, u
         pieces: c.piecesPer500gApprox,
         maxNetG: known ? maxNetFromGross(availableGrossG, c.yieldPercent) : 0,
         available: known ? availableGrossG >= grossForNetG(250, c.yieldPercent) : false,
+        images: imageSet(c.imageId),
       }));
       const startG = template[p.slug] ?? 0;
       const stockState: StockState = !known
@@ -64,6 +66,7 @@ async function loadProducts(store: StoreForStock | null, where: Record<string, u
         description: p.description,
         imageUrl: p.imageUrl,
         imageAlt: p.imageAlt,
+        images: imageSet(p.imageId, p.imageUrl),
         tags: p.tags.map((t) => t.tag as TagKey),
         cuts,
         fromPricePerKgPaise: Math.min(...cuts.map((c) => c.pricePerKgPaise)),

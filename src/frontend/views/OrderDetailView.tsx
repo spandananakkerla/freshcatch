@@ -1,7 +1,10 @@
 import Link from "next/link";
 import AutoRefresh from "@/frontend/components/orders/AutoRefresh";
+import CancelOrder from "@/frontend/components/orders/CancelOrder";
+import { customerCanCancel } from "@/shared/rules/cancel";
 import { formatRupees, formatWeight } from "@/shared/format";
 import { PAYMENT_LABEL, PROVIDER_LABEL, STATUS_HINT, STATUS_LABEL, STATUS_STEPS } from "@/shared/order-labels";
+import { formatPhone } from "@/shared/rules/phone";
 import { STORE_TIME_ZONE, dayWord } from "@/shared/rules/time";
 import type { OrderDetail } from "@/shared/types/orders";
 
@@ -22,7 +25,7 @@ export default function OrderDetailView({ order, justPlaced }: { order: OrderDet
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> › <Link href="/orders">Orders</Link> › <span aria-current="page">#{order.id}</span></nav>
       {justPlaced && (
         <div className="okbox" role="status" style={{ marginBottom: 16 }}>
-          Thank you. Your order #{order.id} is placed{order.isDemo ? " (demo order, no real payment)" : ""}. It will be delivered {word ? word.toLowerCase() : `on ${slotDate}`} between {order.slotLabel}.
+          Thank you. Your order #{order.id} is placed. It will be delivered {word ? word.toLowerCase() : `on ${slotDate}`} between {order.slotLabel}.
           {order.scheduled && " It is packed from that day's fresh catch, and its progress starts then."}
         </div>
       )}
@@ -35,7 +38,11 @@ export default function OrderDetailView({ order, justPlaced }: { order: OrderDet
             <p className="muted" style={{ marginBottom: 14 }}>{order.scheduled ? `Scheduled for ${word ? word.toLowerCase() : slotDate}. We start on it that morning.` : STATUS_HINT[status]}</p>
             {order.needsAttention && <p className="warnbox" style={{ marginBottom: 12 }}>Stock was short for this order. The store will contact you.</p>}
             {status === "CANCELLED" ? (
-              <p className="warnbox">This order was cancelled{reached.get("CANCELLED")?.note ? `: ${reached.get("CANCELLED")?.note}` : "."}</p>
+              <p className="warnbox">{(() => {
+                const note = reached.get("CANCELLED")?.note ?? "";
+                if (note.startsWith("Cancelled by you: ")) return `You cancelled this order. Reason: ${note.slice("Cancelled by you: ".length)}.`;
+                return `This order was cancelled${note ? `: ${note}` : "."}`;
+              })()}</p>
             ) : (
               <ol className="tl" aria-label="Order progress">
                 {STATUS_STEPS.map((s, idx) => {
@@ -49,6 +56,10 @@ export default function OrderDetailView({ order, justPlaced }: { order: OrderDet
                 })}
               </ol>
             )}
+            {customerCanCancel(status) && (
+              <CancelOrder orderId={order.id} refundText={pay && pay.method !== "COD" && pay.status === "SUCCESS" ? `Your payment of ${formatRupees(order.totalPaise)} will be refunded.` : null} />
+            )}
+            {active && !customerCanCancel(status) && <p className="hint" style={{ marginTop: 12 }}>Your order is being prepared, so it can no longer be cancelled.</p>}
           </section>
 
           <section className="card" style={{ overflowX: "auto" }} aria-labelledby="it-h">
@@ -79,10 +90,12 @@ export default function OrderDetailView({ order, justPlaced }: { order: OrderDet
               <div><dt>Delivery</dt><dd>{formatRupees(order.deliveryFeePaise)}</dd></div>
               <div className="tot"><dt>Total</dt><dd>{formatRupees(order.totalPaise)}</dd></div>
             </dl>
+            {order.gst.totals.gstPaise > 0 && <p className="hint" style={{ marginTop: 6 }}>Total includes GST of {formatRupees(order.gst.totals.gstPaise)}.</p>}
+            {status !== "CANCELLED" && <p style={{ marginTop: 10 }}><Link href={`/orders/${order.id}/invoice`} className="btn out">View invoice</Link></p>}
             {pay && (
               <p className="hint" style={{ marginTop: 10 }}>
                 Payment: {PAYMENT_LABEL[pay.method] ?? pay.method}{pay.provider && pay.method !== "CARD" && pay.method !== "COD" ? ` (${PROVIDER_LABEL[pay.provider] ?? pay.provider})` : ""}{pay.last4 ? ` ending ${pay.last4}` : ""}
-                {` · ${pay.status === "SUCCESS" ? "paid (test)" : pay.status === "PENDING" && pay.method === "COD" ? "pay on delivery" : pay.status === "COLLECTED" ? "cash collected" : pay.status === "REFUNDED" ? "refunded (test)" : pay.status.toLowerCase()}`}
+                {` · ${pay.status === "SUCCESS" ? "paid" : pay.status === "PENDING" && pay.method === "COD" ? "pay on delivery" : pay.status === "COLLECTED" ? "cash collected" : pay.status === "REFUNDED" ? "refunded" : pay.status.toLowerCase()}`}
               </p>
             )}
           </section>
@@ -90,6 +103,7 @@ export default function OrderDetailView({ order, justPlaced }: { order: OrderDet
             <h2 id="dl-h" style={{ fontSize: 22, marginBottom: 8 }}>Delivery</h2>
             <p><b>{word ? `${word}, ` : ""}{slotDate}, {order.slotLabel}</b></p>
             <p className="muted" style={{ marginTop: 6 }}>{order.address.label}: {[order.address.line1, order.address.area, order.address.city, order.address.pincode].filter(Boolean).join(", ")}</p>
+            {order.address.phone && <p className="muted" style={{ marginTop: 4 }}>Phone: {formatPhone(order.address.phone)}</p>}
           </section>
         </aside>
       </div>

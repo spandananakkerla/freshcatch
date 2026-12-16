@@ -1,6 +1,8 @@
 import { prisma } from "@/backend/db/client";
 import { advanceDemoOrders } from "@/backend/services/progress";
 import type { OrderStatusKey } from "@/shared/order-labels";
+import { gstBreakdown } from "@/shared/rules/gst";
+import type { CategoryKey } from "@/shared/labels";
 import { slotLabel } from "@/shared/rules/slots";
 import type { OrderDetail, OrderItemGroup, OrderSummary, SavedAddress } from "@/shared/types/orders";
 
@@ -30,11 +32,11 @@ export async function listOrdersForUser(userId: number): Promise<OrderSummary[]>
  * so ids cannot be used to discover other customers' orders.
  */
 export const orderDetailInclude = {
-  items: { orderBy: { id: "asc" as const } },
+  items: { orderBy: { id: "asc" as const }, include: { productCut: { select: { product: { select: { category: true } } } } } },
   events: { orderBy: { at: "asc" as const } },
   payments: { orderBy: { id: "asc" as const } },
   address: true,
-  darkStore: { select: { name: true } },
+  darkStore: { select: { name: true, gstin: true } },
   slotInstance: { include: { template: true } },
 };
 type OrderRow = Awaited<ReturnType<typeof prisma.order.findFirstOrThrow<{ include: typeof orderDetailInclude }>>>;
@@ -45,7 +47,7 @@ export function toOrderDetail(order: OrderRow): OrderDetail {
   const groups = new Map<string, OrderItemGroup>();
   for (const i of order.items) {
     const key = `${i.productName}|${i.cutName}|${i.orderedNetG}|${i.cleaningFeePaise}`;
-    const g = groups.get(key) ?? { name: i.productName, cutName: i.cutName, netG: i.orderedNetG, packs: 0, linePaise: 0, cleaningPaise: 0 };
+    const g = groups.get(key) ?? { name: i.productName, category: i.productCut.product.category as CategoryKey, cutName: i.cutName, netG: i.orderedNetG, packs: 0, linePaise: 0, cleaningPaise: 0 };
     g.packs += 1;
     g.linePaise += i.linePaise;
     g.cleaningPaise += i.cleaningFeePaise;
@@ -53,8 +55,17 @@ export function toOrderDetail(order: OrderRow): OrderDetail {
   }
   const cleaningPaise = order.items.reduce((s, i) => s + i.cleaningFeePaise, 0);
   const pay = order.payments[0];
+  const gst = gstBreakdown({
+    items: [...groups.values()].map((g) => ({ description: `${g.name}, ${g.cutName}`, category: g.category, amountPaise: g.linePaise })),
+    cleaningPaise,
+    deliveryPaise: order.deliveryFeePaise,
+    itemsPercent: order.gstItemsPercent,
+    feesPercent: order.gstFeesPercent,
+  });
   return {
     id: order.id,
+    gstin: order.darkStore.gstin,
+    gst: { ...gst, itemsPercent: order.gstItemsPercent, feesPercent: order.gstFeesPercent },
     createdAt: order.createdAt,
     isDemo: order.isDemo,
     scheduled: order.stockPending,
@@ -70,7 +81,7 @@ export function toOrderDetail(order: OrderRow): OrderDetail {
     payment: pay ? { method: pay.method, provider: pay.provider, last4: pay.last4, status: pay.status } : null,
     slotLabel: slotLabel(order.slotInstance.template.startTime, order.slotInstance.template.endTime),
     slotDate: order.slotInstance.date,
-    address: { label: order.address.label, line1: order.address.line1, area: order.address.area, city: order.address.city, pincode: order.address.pincode },
+    address: { label: order.address.label, line1: order.address.line1, area: order.address.area, city: order.address.city, pincode: order.address.pincode, phone: order.address.phone },
   };
 }
 
@@ -86,5 +97,5 @@ export async function getOrderForUser(userId: number, orderId: number): Promise<
 
 export async function listAddressesForUser(userId: number): Promise<SavedAddress[]> {
   const rows = await prisma.address.findMany({ where: { userId }, orderBy: [{ isDefault: "desc" }, { id: "asc" }] });
-  return rows.map((a) => ({ id: a.id, label: a.label, line1: a.line1, area: a.area, city: a.city, pincode: a.pincode, isDefault: a.isDefault }));
+  return rows.map((a) => ({ id: a.id, label: a.label, line1: a.line1, area: a.area, city: a.city, pincode: a.pincode, phone: a.phone, isDefault: a.isDefault }));
 }

@@ -1,3 +1,5 @@
+import ChatWidget from "@/frontend/components/chat/ChatWidget";
+import { chatAvailability } from "@/backend/services/jinn/chat";
 import type { Metadata } from "next";
 import "@/frontend/styles/globals.css";
 import SiteFooter from "@/frontend/components/layout/Footer";
@@ -25,12 +27,21 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   let choice: Awaited<ReturnType<typeof getStoreChoice>> | null = null;
   let user: HeaderUser | null = null;
   let items = 0;
+  let userId: number | null = null;
+  // The store lookup and the user lookup do not depend on each other, so they run at the same time.
   try {
-    choice = await getStoreChoice();
-    const u = await getCurrentUser();
-    if (u) { user = { name: u.name, email: u.email, role: u.role }; items = await cartCount(u.id); }
+    const [c, u] = await Promise.all([getStoreChoice(), getCurrentUser()]);
+    choice = c;
+    if (u) user = { name: u.name, email: u.email, role: u.role };
+    userId = u?.id ?? null;
   } catch { /* no database yet */ }
-  const theme = await resolveThemeId(choice?.store?.id ?? null);
+  // The cart count and the theme are also independent of each other.
+  const [count, theme, chat] = await Promise.all([
+    userId ? cartCount(userId).catch(() => 0) : Promise.resolve(0),
+    resolveThemeId(choice?.store?.id ?? null, choice?.store ? (choice.store.theme ?? null) : undefined),
+    chatAvailability(userId !== null).catch(() => ({ enabled: false, needsLogin: true })),
+  ]);
+  items = count;
 
   return (
     <html lang="en-IN" data-theme={theme} data-scroll-behavior="smooth" className={fontVariableClasses} suppressHydrationWarning>
@@ -47,6 +58,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
         <main id="main">{children}</main>
         <SiteFooter siteName={SITE_NAME} showDemoNote={TRACKING_MODE === "demo"} />
+        {chat.enabled && <ChatWidget needsLogin={chat.needsLogin} firstName={user?.name.trim().split(/\s+/)[0] ?? null} />}
       </body>
     </html>
   );

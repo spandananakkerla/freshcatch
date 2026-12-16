@@ -1,6 +1,8 @@
-import { TRACKING_MODE } from "@/backend/config";
 import { prisma } from "@/backend/db/client";
+import { matchCity } from "@/shared/rules/city-match";
 import { forwardGeocode, nearest, reverseGeocode } from "@/backend/services/geo";
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export class LocationError extends Error {
   constructor(message: string, public status: number) {
@@ -16,7 +18,6 @@ export interface ResolvedLocation {
   serviceable: boolean;
   distanceKm: number;
   store: { id: number; name: string; city: string };
-  demoNote: string | null;
 }
 
 /**
@@ -27,6 +28,15 @@ export async function resolveLocation(input: { lat: number; lng: number } | { qu
   let lat: number, lng: number;
   let place: { city: string | null; pincode: string | null } = { city: null, pincode: null };
   let lookupFailed = false;
+
+  const stores = await prisma.darkStore.findMany({ where: { active: true } });
+
+  // A store city (or a common spelling of it) is answered from our own data: instant and exact.
+  const ownCity = "query" in input ? matchCity(input.query, stores.map((s) => s.city)) : null;
+  if ("query" in input && ownCity) {
+    const s = stores.find((x) => x.city === ownCity)!;
+    return { ok: true, city: s.city, pincode: null, lookupFailed: false, serviceable: true, distanceKm: 0, store: { id: s.id, name: s.name, city: s.city } };
+  }
 
   if ("query" in input) {
     let found;
@@ -44,19 +54,18 @@ export async function resolveLocation(input: { lat: number; lng: number } | { qu
     try { place = await reverseGeocode(lat, lng); } catch { lookupFailed = true; }
   }
 
-  const stores = await prisma.darkStore.findMany({ where: { active: true } });
   const found = nearest(lat, lng, stores);
   if (!found) throw new LocationError("No stores available.", 503);
 
-  const serviceable = TRACKING_MODE === "demo" || found.km <= found.store.serviceRadiusKm;
+  // Inside a store's radius we deliver; outside it the user may still browse the nearest store (D-088).
   return {
     ok: true,
     city: place.city,
     pincode: place.pincode,
     lookupFailed,
-    serviceable,
-    distanceKm: Math.round(found.km * 10) / 10,
+    // Inside the radius, or the place is in the store's own city (a big city is wider than any single radius).
+    serviceable: found.km <= found.store.serviceRadiusKm || (!!place.city && sameName(place.city, found.store.city)),
+    distanceKm: Math.round(found.km),
     store: { id: found.store.id, name: found.store.name, city: found.store.city },
-    demoNote: TRACKING_MODE === "demo" && found.km > found.store.serviceRadiusKm ? `Demo: served by our nearest demo store, ${found.store.name}.` : null,
   };
 }

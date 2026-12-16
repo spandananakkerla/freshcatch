@@ -11,9 +11,11 @@ interface Props {
   slots: SlotDays | null;
   totals: { itemsPaise: number; cleaningPaise: number; deliveryPaise: number; totalPaise: number } | null;
   isDemo: boolean;
+  accountPhone?: string | null;
+  gstPaise?: number;
 }
 
-export default function CheckoutPageView({ store, addresses, slots, totals, isDemo }: Props) {
+export default function CheckoutPageView({ store, addresses, slots, totals, isDemo, accountPhone, gstPaise }: Props) {
   if (!store || !slots || !totals) {
     return (
       <div className="in page">
@@ -37,6 +39,8 @@ export default function CheckoutPageView({ store, addresses, slots, totals, isDe
           deliveryPaise={totals.deliveryPaise}
           totalPaise={totals.totalPaise}
           isDemo={isDemo}
+          accountPhone={accountPhone ?? null}
+          gstPaise={gstPaise ?? 0}
         />
       </div>
     </div>

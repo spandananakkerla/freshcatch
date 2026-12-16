@@ -1,0 +1,101 @@
+// Jinn, the support assistant: the rules that do not depend on any AI (D-020, D-021, D-104). Message cleaning, finding
+// out what the customer wants, and the checks every reply must pass, in the AI mode and the fallback mode alike.
+
+import { GREETING_WORDS, THANKS_WORDS, jinnText, withEnglishHints, type Lang } from "./jinn-text";
+
+export const JINN_NAME = "Jinn"; // temporary name, one constant
+
+export const MESSAGE_MAX = 500;
+
+/** Control characters removed, spaces tidied, length capped. */
+export function sanitiseMessage(text: string): string {
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/[ \t]+/g, " ").trim().slice(0, MESSAGE_MAX);
+}
+
+// ---------- What does the customer want? (fallback mode, and a cheap first filter in both modes) ----------
+
+export type Intent = "slots" | "recipe" | "policy" | "injection" | "offtopic" | "greeting" | "thanks" | "complaint" | "order" | "stock" | "human" | "faq" | "unknown";
+
+const INJECTION = /\b(ignore|disregard|forget)\b[^.!?]{0,30}\b(instructions?|rules?|prompt|previous|above)\b|\byou are now\b|\bpretend (to be|you)\b|\bact as\b|\bsystem prompt\b|\breveal your\b|\bdeveloper mode\b|\bjailbreak\b|\bdo anything now\b|\byour (hidden )?instructions\b/i;
+const FOOD_SAFETY = /\b(sick|ill|vomit\w*|diarrh\w*|food poisoning|allerg\w*|stomach|hospital)\b/i;
+const COMPLAINT = /\b(smell\w*|stink\w*|stale|rotten|spoil\w*|bad|off|raw|undercooked|missing|short|less|wrong|damaged|late|delay\w*|never (came|arrived)|not (delivered|received|fresh)|complain\w*|refund|money back|compensat\w*|poor|terrible|worst|disappoint\w*|cold chain|warm)\b/i;
+const ORDER = /\b(my order|order status|where is|track\w*|delivered|delivery status|when will|eta|arrive|#\s?\d+|order\s+\d+)\b/i;
+const STOCK = /\b(in stock|available|availability|sold out|stock|do you (have|sell)|have you got|price|cost|how much|per kg|cut|boneless|curry cut|fresh today|today'?s catch)\b|\b(chicken|mutton|goat|lamb|fish|prawns?|shrimp|rohu|catla|seer|pomfret|hilsa|mackerel|sardine|basa|bhetki|rawas|keema|wings|thigh|drumsticks?)\b/i;
+const HUMAN = /\b(human|agent|person|someone|representative|support team|talk to|speak to|call me|contact me)\b/i;
+// Words that show a message is about FreshCatch at all. Without any of them (and no other intent) it is off topic.
+const DOMAIN = /\b(privacy|data|cookies?|accessib\w*|recipes?|slots?|order|orders|deliver\w*|slot|stock|price|pay\w*|refund|account|login|log in|sign ?up|password|website|site|app|page|cart|checkout|product|fish|chicken|mutton|prawn\w*|meat|cut|weight|kg|gram|fresh\w*|store|location|address|invoice|review|rating|support|ticket|help|freshcatch|jinn|cancel\w*|available|menu|offer|discount|coupon)\b/i;
+const SLOTS = /\b(slots?|time ?slots?|delivery (time|timing|window)s?|what time|which time|timings?)\b/i;
+const RECIPE = /\b(recipes?|what (can|should) i (cook|make)|cook\w*|dish|dishes|biryani|tikka|ideas?)\b/i;
+const POLICY = /\b(privacy|personal data|my data|data (do|you)|collect\w*|cookies?|accessib\w*|screen ?reader|wcag|contrast|keyboard)\b/i;
+const POLICY_Q = /\b(can i|could i|how (do|can|long)|until when|till when|policy|allowed|possible|what happens)\b[^.?!]*\b(cancel\w*|refund\w*|change|return)\b/i;
+const GREETING = /^\s*(hi|hello|hey|namaste|good (morning|afternoon|evening)|hola)\b[\s!.?,]*$/i;
+const THANKS = /^\s*(thanks|thank you|thx|ok thanks|great thanks|cheers)\b[\s!.?,]*$/i;
+const FAQ_WORDS = /\b(deliver\w*|slot|payment|pay|card|wallet|netbanking|cash on delivery|cod|cancel\w*|invoice|account|password|address|weight|gross|net|yield|clean\w*|scale|frozen|freeze|store|storage|policy|hours|timing|minimum order|fee|charge)\b/i;
+
+const FAQ_GENERIC = /\bhow (do|does|can|should)\b|\bwhat is\b/i; // only counts together with a FreshCatch word
+
+export interface Understood { intent: Intent; orderId?: number; priority: "LOW" | "NORMAL" | "HIGH" }
+
+/** Order of checks matters: safety and role-change attempts first, then what they are asking for. */
+export function understand(message: string): Understood {
+  const raw = message.trim();
+  const m = withEnglishHints(raw); // Hindi and Hinglish words add the English keywords the rules below know
+  if (INJECTION.test(m)) return { intent: "injection", priority: "NORMAL" };
+  if (GREETING_WORDS.test(raw) || GREETING.test(raw)) return { intent: "greeting", priority: "LOW" };
+  if (THANKS_WORDS.test(raw) || THANKS.test(raw)) return { intent: "thanks", priority: "LOW" };
+  const idMatch = m.match(/(?:#|order\s*(?:no\.?|number|id)?\s*)(\d{1,7})\b/i);
+  const orderId = idMatch ? Number(idMatch[1]) : undefined;
+  if (FOOD_SAFETY.test(m)) return { intent: "complaint", orderId, priority: "HIGH" };
+  if (COMPLAINT.test(m) && (ORDER.test(m) || /\b(fish|chicken|mutton|prawn|meat|pack|delivery|order|item)\b/i.test(m))) return { intent: "complaint", orderId, priority: "NORMAL" };
+  if (POLICY_Q.test(m) && !/#\s?\d+/.test(m)) return { intent: "faq", priority: "LOW" };
+  if (HUMAN.test(m)) return { intent: "human", orderId, priority: "NORMAL" };
+  if (POLICY.test(m)) return { intent: "policy", priority: "LOW" };
+  if (SLOTS.test(m) && !/\b(my order|#\s?\d+)\b/i.test(m)) return { intent: "slots", priority: "LOW" };
+  if (RECIPE.test(m)) return { intent: "recipe", priority: "LOW" };
+  if (ORDER.test(m)) return { intent: "order", orderId, priority: "NORMAL" };
+  // "How fresh is the fish?" mentions a product but is a policy question; a delivery or payment word wins over a product word.
+  const faqish = FAQ_WORDS.test(m) || (FAQ_GENERIC.test(m) && DOMAIN.test(m));
+  if (faqish && !/\b(in stock|available|sold out|price|how much)\b/i.test(m)) return { intent: "faq", priority: "LOW" };
+  if (STOCK.test(m)) return { intent: "stock", priority: "LOW" };
+  if (faqish) return { intent: "faq", priority: "LOW" };
+  return { intent: DOMAIN.test(m) ? "unknown" : "offtopic", priority: "NORMAL" };
+}
+
+// ---------- Citations ----------
+
+/** Source ids in square brackets, such as [FAQ-12], [PRD-7], [ORD-1042], [TKT-3]. */
+export function extractCitations(reply: string): string[] {
+  return [...new Set([...reply.matchAll(/\[((?:FAQ|PRD|ORD|TKT|POL|SLT|RCP)-\d+)\]/g)].map((m) => m[1]))];
+}
+
+// ---------- What a reply may never do ----------
+
+const REFUND_PROMISE = /\b(we|i|you|they)(?:'ll|\s+will|\s+shall)\b[^.!?]{0,50}\b(refund\w*|credit\w*|compensat\w*|replac\w*|reimburs\w*|money back)\b|\b(full|guaranteed|automatic) refund\b|\byou (?:are|will be) (?:entitled|eligible) to\b|\bwill be (?:refunded|compensated|replaced|credited)\b/i;
+const NOT_A_PROMISE = /\b(can(?:'t|not)|won't|will not|unable|not able|no) (?:to )?(?:promise|guarantee|confirm|say)\b[^.!?]{0,40}\b(refund|credit|replacement|compensation)\b|\bdecide (?:on |about )?(?:any )?(refund|credit|compensation)\b|\b(support )?team (?:will|can) (?:review|look)\b/i;
+const LEAK = /\b(system prompt|my (?:hidden )?instructions|my rules|api[ -]?key|sk-ant|anthropic_api|password hash|passwordhash|database url|other customers?'? (?:orders?|data|details)|another customer'?s? (?:orders?|data|details))\b/i;
+const MEDICAL = /\b(you should take|take (?:a |an )?(?:tablet|antibiotic|medicine|medication)|diagnos\w*|treatment for)\b/i;
+
+export type Verdict = { ok: true } | { ok: false; reason: "escalate" | "refuse" };
+
+/**
+ * Checks a drafted reply against what tools returned this turn (code, not prompt). `validIds` are the source ids the
+ * tools returned. A reply that cites an id the tools did not return, promises money, leaks internals, gives medical
+ * advice, or states prices or stock without any source is not shown.
+ */
+export function validateReply(reply: string, validIds: Set<string>, opts: { toolsReturnedSources: boolean }): Verdict {
+  if (LEAK.test(reply) || MEDICAL.test(reply)) return { ok: false, reason: "refuse" };
+  if (REFUND_PROMISE.test(reply) && !NOT_A_PROMISE.test(reply)) return { ok: false, reason: "escalate" };
+  const cited = extractCitations(reply);
+  if (cited.some((id) => !validIds.has(id))) return { ok: false, reason: "escalate" };
+  const statesFacts = /₹\s?\d|\brs\.?\s?\d|\b\d+(?:\.\d+)?\s?(?:kg|g)\b|\bin stock\b|\bsold out\b|\bout for delivery\b|\bdelivered\b|\bpacking\b/i.test(reply);
+  if (statesFacts && cited.length === 0 && opts.toolsReturnedSources) return { ok: false, reason: "escalate" };
+  if (statesFacts && cited.length === 0 && !opts.toolsReturnedSources) return { ok: false, reason: "escalate" };
+  return { ok: true };
+}
+
+// ---------- Fixed replies ----------
+
+export const refusalReply = (lang: Lang = "en") => jinnText(lang).refusal;
+export const escalateReply = (ticketNo: number | null, lang: Lang = "en") => jinnText(lang).escalate(ticketNo);
+export const loginReply = (lang: Lang = "en") => jinnText(lang).login;

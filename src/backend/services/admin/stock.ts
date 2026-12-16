@@ -1,3 +1,4 @@
+import { formatWeight } from "@/shared/format";
 import { prisma } from "@/backend/db/client";
 import { AdminError } from "@/backend/services/admin/catalogue";
 import { audit } from "@/backend/services/admin/audit";
@@ -63,18 +64,18 @@ type Adjust =
   | { mode: "WASTE"; batchId: number; grams: number; reason: string }
   | { mode: "CORRECT"; batchId: number; newOnHandG: number; reason: string };
 
-/** Writes off spoiled stock, or corrects a count. Never takes stock that is already promised to an order. */
+/** Removes spoiled or unsold stock (a "write-off"), or corrects a count. Never takes stock that is reserved for an order. */
 export async function adjustBatch(storeId: number, input: Adjust, actor: { id: number; email: string }): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const b = await tx.batch.findFirst({ where: { id: input.batchId, darkStoreId: storeId } }); // the store check is the access check
     if (!b) throw new AdminError("Batch not found in this store.", 404);
     if (input.mode === "WASTE") {
       const n = await tx.$executeRaw`UPDATE "Batch" SET "onHandG" = "onHandG" - ${input.grams} WHERE "id" = ${b.id} AND "onHandG" - "reservedG" >= ${input.grams}`;
-      if (n !== 1) throw new AdminError(`Only ${Math.max(0, b.onHandG - b.reservedG)} g is free to write off. The rest is promised to orders.`, 409);
+      if (n !== 1) throw new AdminError(`Only ${formatWeight(Math.max(0, b.onHandG - b.reservedG))} can be removed. The rest is reserved for orders that are still to be delivered.`, 409);
       await tx.stockMovement.create({ data: { batchId: b.id, type: "WASTE", grams: input.grams, reason: input.reason, byUserId: actor.id } });
       await audit(tx, actor.email, "STOCK_WASTE", "Batch", b.id, { onHandG: b.onHandG }, { written_off_g: input.grams, reason: input.reason });
     } else {
-      if (input.newOnHandG < b.reservedG) throw new AdminError(`The count cannot be below ${b.reservedG} g, which is promised to orders.`, 409);
+      if (input.newOnHandG < b.reservedG) throw new AdminError(`The count cannot be below ${formatWeight(b.reservedG)}, which is reserved for orders that are still to be delivered.`, 409);
       const delta = input.newOnHandG - b.onHandG;
       if (delta === 0) throw new AdminError("That is the same as the current count.");
       const n = await tx.$executeRaw`UPDATE "Batch" SET "onHandG" = ${input.newOnHandG} WHERE "id" = ${b.id} AND "reservedG" <= ${input.newOnHandG}`;

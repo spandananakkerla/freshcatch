@@ -1,9 +1,12 @@
 import "dotenv/config";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { dummyGstin, STATE_CODE } from "../src/shared/rules/gst";
 import { istToday } from "../src/shared/rules/time";
-import { faqs, landing, products, settings, slots, stores } from "./seed-data";
+import { faqs, landing, originFor, products, reviewers, sampleReviews, settings, slots, stores } from "./seed-data";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString || connectionString.includes("USER:PASSWORD")) {
@@ -79,6 +82,19 @@ async function main() {
       },
     });
     productIds.set(p.slug, row.id);
+    // A photo dropped into public/products/<slug>.(jpg|jpeg|png|webp) is picked up for products that have none yet (D-096).
+    if (!row.imageUrl) {
+      const file = ["jpg", "jpeg", "png", "webp"].map((e) => `${p.slug}.${e}`).find((f) => existsSync(join("public", "products", f)));
+      if (file) await prisma.product.update({ where: { id: row.id }, data: { imageUrl: `/products/${file}` } });
+    }
+    // Products that already exist keep their data, but any cut added to the seed since is created (safe to repeat).
+    for (const c of p.cuts) {
+      await prisma.productCut.upsert({
+        where: { productId_cut: { productId: row.id, cut: c.cut } },
+        update: {},
+        create: { productId: row.id, cut: c.cut, pricePerKgPaise: rupeesToPaise(c.rupeesPerKg), yieldPercent: c.yieldPercent, servesPer500gMin: c.servesMin, servesPer500gMax: c.servesMax, piecesPer500gApprox: c.pieces ?? null },
+      });
+    }
   }
 
   // Stores, slot templates, today's batches
@@ -94,36 +110,72 @@ async function main() {
           address: `Demo store, ${s.area}, ${s.city} (fictional address)`,
           lat: s.lat,
           lng: s.lng,
+          serviceRadiusKm: s.radiusKm, // a whole metro, not just the neighbourhood (D-087, D-094)
           dailyStockTemplate: template,
           slotTemplates: {
-            create: slots.map((sl) => ({ startTime: sl.start, endTime: sl.end, cutoffMinutes: 120, capacity: 10 })),
+            create: slots.map((sl) => ({ startTime: sl.start, endTime: sl.end, cutoffMinutes: 120 })), // no own limit: they use the store's, then the global default (D-108)
           },
         },
       });
     }
 
-    const hasBatches = await prisma.batch.count({ where: { darkStoreId: store.id, receivedOn: today } });
-    if (hasBatches === 0) {
-      for (const p of products) {
-        const grams = p.dailyStockKg * 1000;
-        const batch = await prisma.batch.create({
-          data: {
-            darkStoreId: store.id,
-            productId: productIds.get(p.slug)!,
-            receivedOn: today,
-            expiresOn: today, // fresh stock expires end of day (D-042)
-            grossReceived: grams,
-            onHandG: grams,
-            supplier: "Demo supplier",
-            lotCode: `DEMO-${today.toISOString().slice(0, 10)}-${p.slug}`,
-            origin: landing[p.slug]?.origin ?? null,
-            landedAt: landing[p.slug] ? new Date(`${today.toISOString().slice(0, 10)}T${landing[p.slug].landed}:00+05:30`) : null,
-          },
-        });
-        await prisma.stockMovement.create({
-          data: { batchId: batch.id, type: "RECEIVE", grams, reason: "Seed: daily stock" },
-        });
+    // A made-up GSTIN that looks real, per state, for stores that have none yet (D-110).
+    if (!store.gstin && STATE_CODE[s.city]) await prisma.darkStore.update({ where: { id: store.id }, data: { gstin: dummyGstin(STATE_CODE[s.city]) } });
+    if (store.serviceRadiusKm !== s.radiusKm) await prisma.darkStore.update({ where: { id: store.id }, data: { serviceRadiusKm: s.radiusKm } });
+
+    // The store's daily stock list gains any product added to the seed since the store was created.
+    const have = (store.dailyStockTemplate ?? {}) as Record<string, number>;
+    if (Object.keys(template).some((k) => !(k in have))) {
+      await prisma.darkStore.update({ where: { id: store.id }, data: { dailyStockTemplate: { ...template, ...have } } });
+    }
+
+    // Per product: today's batch if the store has none yet (new store or new product), otherwise just bring the origin up to date.
+    for (const p of products) {
+      const productId = productIds.get(p.slug)!;
+      const exists = await prisma.batch.count({ where: { darkStoreId: store.id, productId, receivedOn: today } });
+      if (exists > 0) {
+        await prisma.batch.updateMany({ where: { darkStoreId: store.id, productId, receivedOn: today }, data: { origin: originFor(p.slug, s) } });
+        continue;
       }
+      const grams = p.dailyStockKg * 1000;
+      const batch = await prisma.batch.create({
+        data: {
+          darkStoreId: store.id,
+          productId,
+          receivedOn: today,
+          expiresOn: today, // fresh stock expires end of day (D-042)
+          grossReceived: grams,
+          onHandG: grams,
+          supplier: "Demo supplier",
+          lotCode: `DEMO-${today.toISOString().slice(0, 10)}-${p.slug}`,
+          origin: originFor(p.slug, s),
+          landedAt: landing[p.slug] ? new Date(`${today.toISOString().slice(0, 10)}T${landing[p.slug].landed}:00+05:30`) : null,
+        },
+      });
+      await prisma.stockMovement.create({ data: { batchId: batch.id, type: "RECEIVE", grams, reason: "Seed: daily stock" } });
+    }
+  }
+
+  // Sample customers and their reviews (safe to repeat: existing ones are left as they are).
+  const reviewerIds: number[] = [];
+  for (const name of reviewers) {
+    const email = `${name.toLowerCase().replace(/[^a-z]+/g, ".")}@freshcatch.test`;
+    const row = await prisma.user.upsert({
+      where: { email },
+      update: {},
+      create: { name, email, passwordHash: await bcrypt.hash(crypto.randomUUID(), 10), role: "CUSTOMER" }, // nobody can log in as them
+    });
+    reviewerIds.push(row.id);
+  }
+  for (const [slug, list] of Object.entries(sampleReviews)) {
+    const productId = productIds.get(slug);
+    if (!productId) continue;
+    for (const [who, rating, text] of list) {
+      await prisma.review.upsert({
+        where: { userId_productId: { userId: reviewerIds[who], productId } },
+        update: {},
+        create: { userId: reviewerIds[who], productId, rating, text },
+      });
     }
   }
 
@@ -146,10 +198,12 @@ async function main() {
   }
 
   // FAQs
-  if ((await prisma.faqItem.count()) === 0) {
-    await prisma.faqItem.createMany({
-      data: faqs.map((f, i) => ({ category: f.category, question: f.question, answer: f.answer, sortOrder: i })),
-    });
+  // Keyed by question so a corrected answer reaches databases that already have the item; the retired wording is removed.
+  await prisma.faqItem.deleteMany({ where: { question: "Is my card really charged?" } });
+  for (const [i, f] of faqs.entries()) {
+    const existing = await prisma.faqItem.findFirst({ where: { question: f.question } });
+    if (existing) await prisma.faqItem.update({ where: { id: existing.id }, data: { category: f.category, answer: f.answer, sortOrder: i } });
+    else await prisma.faqItem.create({ data: { category: f.category, question: f.question, answer: f.answer, sortOrder: i } });
   }
 
   // The seeded admin manages every seeded store (D-061); more admins are assigned by an existing admin.

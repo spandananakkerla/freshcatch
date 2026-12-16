@@ -10,3 +10,6 @@ next-env.d.ts
 .vercel
 photos-inbox/*
 !photos-inbox/README.txt
+
+# Owner-only notes, not pushed (2026-12-16)
+design/technology-choices.md

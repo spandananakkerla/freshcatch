@@ -1,0 +1,89 @@
+import { TRACKING_MODE } from "@/backend/config";
+import { prisma } from "@/backend/db/client";
+import { aiJinnEnabled, answerWithAI, type Turn } from "@/backend/services/jinn/ai";
+import { answerWithoutAI, type Answer, type Who } from "@/backend/services/jinn/fallback";
+import { createTicket, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
+import { rateLimit } from "@/backend/security/rate-limit";
+import { ttlCache } from "@/backend/services/ttl-cache";
+import { detectLang } from "@/shared/rules/jinn-text";
+import { refusalReply, escalateReply, extractCitations, sanitiseMessage, understand, validateReply } from "@/shared/rules/jinn";
+
+// One chat turn, start to finish (PLAN section 4): who may chat, how often, what is allowed through, which engine
+// answers, and the checks every reply passes before the customer sees it. Both engines pass the same checks.
+
+export class ChatError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
+}
+
+const settings = ttlCache(15_000, async () => {
+  const rows = await prisma.appSetting.findMany({ where: { key: { startsWith: "chat_" } } });
+  return Object.fromEntries(rows.map((r) => [r.key, r.value])) as Record<string, unknown>;
+});
+
+export interface ChatInput { user: Who | null; store: StoreCtx | null; sessionId?: number; message: string; ip: string }
+export interface ChatOutput { sessionId: number | null; reply: string; sources: SourceItem[]; mode: "ai" | "basic" }
+
+/** Whether the chat button should be shown at all, and to whom. */
+export async function chatAvailability(loggedIn: boolean): Promise<{ enabled: boolean; needsLogin: boolean }> {
+  const s = await settings.get().catch(() => ({} as Record<string, unknown>));
+  const enabled = s.chat_enabled !== false;
+  return { enabled, needsLogin: !loggedIn && s.chat_guest_access !== true };
+}
+
+export async function handleChat(input: ChatInput): Promise<ChatOutput> {
+  const s = await settings.get().catch(() => ({} as Record<string, unknown>));
+  if (s.chat_enabled === false) throw new ChatError("Chat is switched off right now.", 503);
+  if (!input.user && s.chat_guest_access !== true) throw new ChatError("Please log in to chat with Jinn.", 401);
+
+  const demo = TRACKING_MODE === "demo";
+  const perMin = Number(demo ? s.chat_demo_rate_per_min : s.chat_rate_per_min) || 10;
+  const perDay = Number(demo ? s.chat_demo_rate_per_day : s.chat_rate_per_day) || 100;
+  const who = input.user ? `u${input.user.id}` : `ip${input.ip}`;
+  if (!rateLimit(`chat-min:${who}`, perMin, 60_000) || !rateLimit(`chat-day:${who}`, perDay, 86_400_000)) throw new ChatError("You're sending messages very quickly. Please wait a little and try again.", 429);
+
+  const message = sanitiseMessage(input.message);
+  if (!message) throw new ChatError("Please type a message.", 400);
+
+  // History is kept for logged-in customers only, and only in their own session.
+  let sessionId: number | null = null;
+  let history: Turn[] = [];
+  if (input.user) {
+    const existing = input.sessionId ? await prisma.chatSession.findFirst({ where: { id: input.sessionId, userId: input.user.id } }) : null;
+    const session = existing ?? (await prisma.chatSession.create({ data: { userId: input.user.id } }));
+    sessionId = session.id;
+    const past = await prisma.chatMessage.findMany({ where: { sessionId, role: { in: ["USER", "ASSISTANT"] } }, orderBy: { id: "desc" }, take: 6 });
+    history = past.reverse().map((m) => ({ role: m.role === "USER" ? ("user" as const) : ("assistant" as const), text: m.text }));
+  }
+
+  const lang = detectLang(message);
+  let answer: Answer = { reply: refusalReply(lang), sources: [] };
+  let mode: "ai" | "basic" = "basic";
+  const intent = understand(message).intent;
+  if (intent !== "injection" && intent !== "offtopic") {
+    const ai = aiJinnEnabled() ? await answerWithAI(input.user, input.store, history, message) : null;
+    if (ai) { answer = ai; mode = "ai"; }
+    else answer = await answerWithoutAI(input.user, input.store, message);
+  }
+
+  // The checks every reply passes, whichever engine wrote it.
+  const valid = new Set(answer.sources.map((x) => x.id));
+  const verdict = validateReply(answer.reply, valid, { toolsReturnedSources: answer.sources.length > 0 });
+  if (!verdict.ok) {
+    if (verdict.reason === "refuse") answer = { reply: refusalReply(lang), sources: [] };
+    else if (input.user) {
+      const t = await createTicket(input.user.id, { category: "UNANSWERED_QUESTION", priority: "NORMAL", summary: message.slice(0, 140), details: message }, mode === "ai" ? "AGENT" : "AGENT_FALLBACK");
+      answer = { reply: escalateReply(t.ticketId, lang), sources: t.sources, ticketId: t.ticketId };
+    } else answer = { reply: escalateReply(null, lang), sources: [] };
+  }
+
+  const reply = answer.reply.slice(0, 1500);
+  const cited = new Set(extractCitations(reply));
+  const sources = answer.sources.filter((x) => cited.has(x.id));
+
+  if (sessionId) {
+    await prisma.chatMessage.createMany({ data: [{ sessionId, role: "USER", text: message }, { sessionId, role: "ASSISTANT", text: reply, citations: sources as never }] });
+  }
+  return { sessionId, reply, sources, mode };
+}

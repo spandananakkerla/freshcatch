@@ -2,6 +2,11 @@ import { TRACKING_MODE } from "@/backend/config";
 import { getCartView } from "@/backend/services/cart";
 import { prisma } from "@/backend/db/client";
 import { haversineKm } from "@/backend/services/geo";
+import { getGstRates } from "@/backend/services/gst";
+import { getGlobalSlotCapacity } from "@/backend/services/slot-capacity";
+import { addressInArea } from "@/shared/rules/area";
+import { resolveCapacity } from "@/shared/rules/capacity";
+import { normalisePhone } from "@/shared/rules/phone";
 import { cardOutcome, expiryValid, luhnValid, onlyDigits } from "@/shared/rules/payment";
 import type { CheckoutInput } from "@/backend/validation/checkout";
 import { getSlotDays } from "@/backend/services/slots";
@@ -15,8 +20,13 @@ export class CheckoutError extends Error {
   }
 }
 
+const outOfAreaText = (city: string) =>
+  `This address is outside our ${city} delivery area. Please use an address in ${city}, or switch to the store for your city.`;
+
 interface StoreLite {
   id: number;
+  city: string;
+  slotCapacity: number | null;
   lat: number;
   lng: number;
   serviceRadiusKm: number;
@@ -57,24 +67,35 @@ export async function placeOrder(userId: number, store: StoreLite, input: Checko
   } else if (pay.method === "WALLET") provider = pay.provider;
   else if (pay.method === "NETBANKING") provider = pay.bank;
 
-  // 4. Delivery address.
+  const gst = await getGstRates(); // the rates this order is placed under
+  const phone = normalisePhone(input.phone)!; // already checked by the request validation
+  // 4. Delivery address. The address decides whether this store can serve the order (D-088).
+  const inArea = (a: { city: string; lat?: number | null; lng?: number | null }) =>
+    addressInArea({
+      distanceKm: a.lat != null && a.lng != null ? haversineKm(a.lat, a.lng, store.lat, store.lng) : null,
+      addressCity: a.city,
+      storeCity: store.city,
+      radiusKm: store.serviceRadiusKm,
+    });
   let addressId: number;
   if ("id" in input.address) {
     const a = await prisma.address.findFirst({ where: { id: input.address.id, userId } });
     if (!a) throw new CheckoutError("ADDRESS_INVALID", "Choose a saved address or enter a new one.");
     addressId = a.id;
-    if (TRACKING_MODE === "live" && a.lat != null && a.lng != null && haversineKm(a.lat, a.lng, store.lat, store.lng) > store.serviceRadiusKm)
-      throw new CheckoutError("OUT_OF_AREA", "This address is outside the delivery area of the selected store.");
+    if (a.phone !== phone) await prisma.address.update({ where: { id: a.id }, data: { phone } });
+    if (!inArea(a)) throw new CheckoutError("OUT_OF_AREA", outOfAreaText(store.city));
   } else {
     const a = input.address;
-    if (TRACKING_MODE === "live" && a.lat != null && a.lng != null && haversineKm(a.lat, a.lng, store.lat, store.lng) > store.serviceRadiusKm)
-      throw new CheckoutError("OUT_OF_AREA", "This address is outside the delivery area of the selected store.");
+    if (!inArea(a)) throw new CheckoutError("OUT_OF_AREA", outOfAreaText(store.city));
     // The same address typed again is reused, not saved twice.
     const same = await prisma.address.findFirst({ where: { userId, line1: a.line1, city: a.city, pincode: a.pincode, area: a.area || null } });
     const count = same ? 1 : await prisma.address.count({ where: { userId } });
-    const created = same ?? await prisma.address.create({ data: { userId, label: a.label, line1: a.line1, area: a.area || null, city: a.city, pincode: a.pincode, lat: a.lat ?? null, lng: a.lng ?? null, isDefault: count === 0 } });
+    const created = same ?? await prisma.address.create({ data: { userId, label: a.label, line1: a.line1, area: a.area || null, city: a.city, pincode: a.pincode, lat: a.lat ?? null, lng: a.lng ?? null, phone, isDefault: count === 0 } });
     addressId = created.id;
+    if (same && same.phone !== phone) await prisma.address.update({ where: { id: same.id }, data: { phone } });
   }
+  // The first number a customer gives becomes their account number.
+  await prisma.user.updateMany({ where: { id: userId, phone: null }, data: { phone } });
 
   // 5. One atomic step: slot place, stock, order, payment, empty the cart. Any failure undoes all of it.
   const orderId = await prisma.$transaction(
@@ -88,7 +109,7 @@ export async function placeOrder(userId: number, store: StoreLite, input: Checko
       const template = await tx.slotTemplate.findUniqueOrThrow({ where: { id: slot.templateId } });
       const inst = await tx.slotInstance.upsert({
         where: { templateId_date: { templateId: template.id, date: slotDate } },
-        create: { templateId: template.id, date: slotDate, capacity: template.capacity },
+        create: { templateId: template.id, date: slotDate, capacity: resolveCapacity(template.capacity, store.slotCapacity, await getGlobalSlotCapacity()).value },
         update: {},
       });
       const placed = await tx.$executeRaw`UPDATE "SlotInstance" SET "bookedCount" = "bookedCount" + 1 WHERE "id" = ${inst.id} AND "bookedCount" < "capacity"`;
@@ -104,6 +125,8 @@ export async function placeOrder(userId: number, store: StoreLite, input: Checko
           subtotalPaise: cart.totals.subtotalPaise,
           deliveryFeePaise: cart.totals.deliveryFeePaise,
           totalPaise: cart.totals.totalPaise,
+          gstItemsPercent: gst.itemsPercent,
+          gstFeesPercent: gst.feesPercent,
           paymentMethod: pay.method,
           isDemo: TRACKING_MODE === "demo",
           stockPending: scheduled,
@@ -154,7 +177,7 @@ export async function placeOrder(userId: number, store: StoreLite, input: Checko
         },
       });
       await tx.orderEvent.create({
-        data: { orderId: order.id, status: "PLACED", source: "SYSTEM", note: `${scheduled ? "Scheduled for tomorrow. " : ""}${pay.method === "COD" ? "Order placed. Pay on delivery." : "Order placed. Test payment received."}` },
+        data: { orderId: order.id, status: "PLACED", source: "SYSTEM", note: `${scheduled ? "Scheduled for tomorrow. " : ""}${pay.method === "COD" ? "Order placed. Pay on delivery." : "Order placed. Payment received."}` },
       });
       return order.id;
     },

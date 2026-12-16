@@ -1,10 +1,13 @@
 "use client";
 
+import FishBusy from "@/frontend/components/ui/FishBusy";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatRupees } from "@/shared/format";
 import { BANKS, DECLINED_TEST_CARD, SUCCESS_TEST_CARD, WALLET_LABELS, WALLET_PROVIDERS, type WalletProvider } from "@/shared/rules/payment";
+import { checkCheckoutForm, type CheckoutField } from "@/shared/rules/checkout-form";
+import { formatPhone } from "@/shared/rules/phone";
 import { PinIcon } from "@/frontend/components/ui/ProductIcon";
 
 import type { SavedAddress } from "@/shared/types/orders";
@@ -22,6 +25,8 @@ interface Props {
   cleaningPaise: number;
   deliveryPaise: number;
   isDemo: boolean;
+  accountPhone: string | null;
+  gstPaise: number;
 }
 type Method = "CARD" | "WALLET" | "NETBANKING" | "COD";
 const METHOD_LABEL: Record<Method, string> = { CARD: "Card", WALLET: "Wallet", NETBANKING: "Netbanking", COD: "Cash on delivery" };
@@ -34,11 +39,26 @@ function fixExpiry(v: string) {
   return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
 }
 
+const sameCity = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const FIELD_ID: Record<CheckoutField, string> = { phone: "phone", slot: "slots", line1: "line1", city: "city", pincode: "pin", cardName: "cname", cardNumber: "cnum", cardExpiry: "cexp", cardCvv: "ccvv" };
+
+/** A saved address in the store's city (the default one first); otherwise a new address is typed in (D-090). */
+function pickAddress(addresses: SavedAddress[], storeCity: string): number | "new" {
+  const here = addresses.filter((a) => sameCity(a.city, storeCity));
+  return here.find((a) => a.isDefault)?.id ?? here[0]?.id ?? "new";
+}
+
 export default function CheckoutForm(p: Props) {
   const router = useRouter();
   const errRef = useRef<HTMLDivElement>(null);
-  const [addrId, setAddrId] = useState<number | "new">(p.addresses.find((a) => a.isDefault)?.id ?? p.addresses[0]?.id ?? "new");
+  const [addrId, setAddrId] = useState<number | "new">(pickAddress(p.addresses, p.storeCity));
   const [addr, setAddr] = useState({ label: "Home", line1: "", area: "", city: p.storeCity, pincode: "" });
+  // Home, Work or Other; "Other" may be given its own name.
+  const [labelKind, setLabelKind] = useState<"Home" | "Work" | "Other">("Home");
+  const [otherName, setOtherName] = useState("");
+  // The number for the delivery: the chosen saved address's number, else the account's, else typed in.
+  const savedPhone = (id: number | "new") => (id === "new" ? null : p.addresses.find((a) => a.id === id)?.phone ?? null);
+  const [phone, setPhone] = useState(formatPhone(savedPhone(pickAddress(p.addresses, p.storeCity)) ?? p.accountPhone ?? ""));
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [geoMsg, setGeoMsg] = useState<string | null>(null);
   const [day, setDay] = useState<"today" | "tomorrow">(p.defaultDay);
@@ -51,7 +71,25 @@ export default function CheckoutForm(p: Props) {
   const [wallet, setWallet] = useState<WalletProvider>("GPAY");
   const [bank, setBank] = useState<(typeof BANKS)[number]>("HDFC");
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState("");
   const [error, setError] = useState<{ text: string; cartLink: boolean } | null>(null);
+  const [problems, setProblems] = useState<Partial<Record<CheckoutField, string>>>({});
+  const clear = (f: CheckoutField) => setProblems((x) => { if (!x[f]) return x; const { [f]: _gone, ...rest } = x; return rest; });
+
+  // When the store changes (the city in the header), reset only what depends on the store: the old error,
+  // the day and slot, the chosen saved address and an untouched city. What the person typed is kept.
+  const lastCity = useRef(p.storeCity);
+  useEffect(() => {
+    const was = lastCity.current;
+    if (sameCity(was, p.storeCity)) return;
+    lastCity.current = p.storeCity;
+    setError(null);
+    setProblems({});
+    setDay(p.defaultDay);
+    setSlotId(p.defaultSlotId);
+    setAddrId(pickAddress(p.addresses, p.storeCity));
+    setAddr((a) => (sameCity(a.city, was) ? { ...a, city: p.storeCity } : a));
+  }, [p.storeCity, p.defaultDay, p.defaultSlotId, p.addresses]);
 
   function useMyLocation() {
     if (!("geolocation" in navigator)) { setGeoMsg("Your browser does not support location. Please type your city and pincode."); return; }
@@ -77,22 +115,51 @@ export default function CheckoutForm(p: Props) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (slotId == null) return fail("Please choose a delivery slot.");
-    const address = addrId === "new" ? { ...addr, area: addr.area || undefined, ...(coords ?? {}) } : { id: addrId };
+    // Check everything on this page first, so the server is only asked when the form is complete.
+    const found = checkCheckoutForm({
+      phone,
+      slotChosen: slotId != null && dayData.slots.some((s) => s.templateId === slotId && s.status === "OPEN"),
+      newAddress: addrId === "new" ? addr : null,
+      card: method === "CARD" ? card : null,
+    });
+    if (found.length) {
+      setProblems(Object.fromEntries(found.map((f) => [f.field, f.message])));
+      requestAnimationFrame(() => document.getElementById(FIELD_ID[found[0].field])?.focus());
+      return;
+    }
+    setProblems({});
+    const label = labelKind === "Other" ? otherName.trim() || "Other" : labelKind;
+    const address = addrId === "new" ? { ...addr, label, area: addr.area || undefined, ...(coords ?? {}) } : { id: addrId };
     const payment =
       method === "CARD" ? { method, name: card.name, cardNumber: card.number, expiry: card.expiry, cvv: card.cvv }
       : method === "WALLET" ? { method, provider: wallet }
       : method === "NETBANKING" ? { method, bank }
       : { method };
+    if (busy) return; // a second click must never place a second order
     setBusy(true);
+    // Words that say what is happening, so the wait never looks like nothing is going on.
+    setStage(method === "COD" ? "Placing your order..." : "Securing your payment...");
+    const timers = [setTimeout(() => setStage("Confirming your order..."), 2500), setTimeout(() => setStage("Almost there..."), 6000)];
+    let leaving = false;
     try {
-      const res = await fetch("/api/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, slotDay: day, slotTemplateId: slotId, payment }) });
+      const res = await fetch("/api/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, phone, slotDay: day, slotTemplateId: slotId, payment }) });
       const data = await res.json().catch(() => ({}));
-      if (res.ok) { router.push(`/orders/${data.orderId}?placed=1`); router.refresh(); return; }
+      if (res.ok) {
+        // Stay busy until the Order Placed page has arrived; the button must not flip back to "Pay" in between.
+        leaving = true;
+        setStage("Order placed. Opening your order...");
+        router.push(`/orders/${data.orderId}?placed=1`);
+        router.refresh();
+        setTimeout(() => setBusy(false), 20_000); // safety net if the next page never arrives
+        return;
+      }
       if (res.status === 401) { router.push("/login?next=/checkout"); return; }
       fail(data.error ?? "We could not place your order. Please try again.", ["STOCK_CHANGED", "BELOW_MIN", "CART_CHANGED", "EMPTY_CART"].includes(data.code));
+    } catch {
+      fail("We could not reach the server. Please check your connection and try again.");
     } finally {
-      setBusy(false);
+      timers.forEach(clearTimeout);
+      if (!leaving) setBusy(false);
     }
   }
   function fail(text: string, cartLink = false) {
@@ -100,7 +167,20 @@ export default function CheckoutForm(p: Props) {
     requestAnimationFrame(() => errRef.current?.focus());
   }
 
-  const placeLabel = method === "COD" ? `Place order · pay ${formatRupees(p.totalPaise)} on delivery` : `Pay ${formatRupees(p.totalPaise)} (test)`;
+  const err = (f: CheckoutField) => (problems[f] ? <p className="status error" id={`${FIELD_ID[f]}-err`} style={{ margin: "4px 0 0" }}>{problems[f]}</p> : null);
+  // Check one field as soon as the person leaves it, so a bad pincode or phone is shown at once, not only after Submit (D-111).
+  function validateField(f: CheckoutField) {
+    const found = checkCheckoutForm({ phone, slotChosen: true, newAddress: addrId === "new" ? addr : null, card: method === "CARD" ? card : null }).find((x) => x.field === f);
+    setProblems((x) => {
+      if (found) return { ...x, [f]: found.message };
+      if (!x[f]) return x;
+      const { [f]: _gone, ...rest } = x;
+      return rest;
+    });
+  }
+  const bad = (f: CheckoutField) => ({ "aria-invalid": problems[f] ? true : undefined, "aria-describedby": problems[f] ? `${FIELD_ID[f]}-err` : undefined, onBlur: () => validateField(f) }) as const;
+
+  const placeLabel = method === "COD" ? `Place order · pay ${formatRupees(p.totalPaise)} on delivery` : `Pay ${formatRupees(p.totalPaise)}`;
 
   return (
     <form onSubmit={submit} className="grid2" noValidate>
@@ -113,14 +193,20 @@ export default function CheckoutForm(p: Props) {
 
         <section className="card pad" aria-labelledby="addr-h">
           <h2 id="addr-h" style={{ fontSize: 22, marginBottom: 12 }}>1. Delivery address</h2>
+          <div className="field" style={{ maxWidth: 340 }}>
+            <label htmlFor="phone">Phone number for the delivery</label>
+            <input id="phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => { setPhone(e.target.value); clear("phone"); }} placeholder="98765 43210" maxLength={16} required {...bad("phone")} aria-describedby={problems.phone ? "phone-err" : "phone-h"} />
+            <span id="phone-h" className="hint">Our delivery partner may call this number.</span>
+            {err("phone")}
+          </div>
           {p.addresses.length > 0 && (
             <fieldset style={{ border: 0, padding: 0, margin: "0 0 12px" }}>
               <legend className="visually-hidden">Saved addresses</legend>
               <div className="opts" style={{ display: "grid" }}>
                 {p.addresses.map((a) => (
                   <label key={a.id} className="opt">
-                    <input type="radio" name="addr" value={a.id} checked={addrId === a.id} onChange={() => setAddrId(a.id)} />
-                    {a.label}<small>{[a.line1, a.area, a.city, a.pincode].filter(Boolean).join(", ")}</small>
+                    <input type="radio" name="addr" value={a.id} checked={addrId === a.id} disabled={!sameCity(a.city, p.storeCity)} onChange={() => { setAddrId(a.id); if (a.phone) setPhone(formatPhone(a.phone)); }} />
+                    {a.label}<small>{[a.line1, a.area, a.city, a.pincode].filter(Boolean).join(", ")}{!sameCity(a.city, p.storeCity) ? ` · we deliver to ${p.storeCity} from this store` : ""}</small>
                   </label>
                 ))}
                 <label className="opt">
@@ -136,15 +222,21 @@ export default function CheckoutForm(p: Props) {
                 <div role="status" aria-live="polite">{geoMsg && <p className="hint" style={{ marginTop: 6 }}>{geoMsg}</p>}</div></div>
               <div className="form2">
                 <div className="field span2"><label htmlFor="line1">House, flat and street</label>
-                  <input id="line1" value={addr.line1} onChange={(e) => setAddr({ ...addr, line1: e.target.value })} autoComplete="address-line1" required /></div>
-                <div className="field"><label htmlFor="area">Area or landmark (optional)</label>
+                  <input id="line1" value={addr.line1} onChange={(e) => { setAddr({ ...addr, line1: e.target.value }); clear("line1"); }} autoComplete="address-line1" required {...bad("line1")} />{err("line1")}</div>
+                <div className="field span2"><label htmlFor="area">Area or landmark (optional)</label>
                   <input id="area" value={addr.area} onChange={(e) => setAddr({ ...addr, area: e.target.value })} autoComplete="address-line2" /></div>
-                <div className="field"><label htmlFor="label">Save as</label>
-                  <input id="label" value={addr.label} onChange={(e) => setAddr({ ...addr, label: e.target.value })} maxLength={20} /></div>
                 <div className="field"><label htmlFor="city">City</label>
-                  <input id="city" value={addr.city} onChange={(e) => setAddr({ ...addr, city: e.target.value })} autoComplete="address-level2" required /></div>
+                  <input id="city" value={addr.city} onChange={(e) => { setAddr({ ...addr, city: e.target.value }); clear("city"); }} autoComplete="address-level2" required {...bad("city")} />{err("city")}</div>
                 <div className="field"><label htmlFor="pin">Pincode</label>
-                  <input id="pin" value={addr.pincode} onChange={(e) => setAddr({ ...addr, pincode: e.target.value.replace(/\D/g, "").slice(0, 6) })} inputMode="numeric" autoComplete="postal-code" required /></div>
+                  <input id="pin" value={addr.pincode} onChange={(e) => { setAddr({ ...addr, pincode: e.target.value.replace(/\D/g, "").slice(0, 6) }); clear("pincode"); }} inputMode="numeric" autoComplete="postal-code" required {...bad("pincode")} />{err("pincode")}</div>
+
+                <div className="field span2">
+                  <span className="lbl" id="saveas-l">Save this address as</span>
+                  <div role="group" aria-labelledby="saveas-l" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                    {(["Home", "Work", "Other"] as const).map((l) => <button key={l} type="button" className={`chip${labelKind === l ? " on" : ""}`} aria-pressed={labelKind === l} onClick={() => setLabelKind(l)}>{l}</button>)}
+                    {labelKind === "Other" && <input id="othername" value={otherName} onChange={(e) => setOtherName(e.target.value)} maxLength={20} placeholder="Name this address (optional)" aria-label="Name for this address" style={{ flex: "1 1 180px", minWidth: 0 }} />}
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -157,7 +249,7 @@ export default function CheckoutForm(p: Props) {
             {p.days.map((d) => (
               <label key={d.key} className="opt">
                 <input type="radio" name="day" value={d.key} checked={day === d.key} disabled={d.key === "today" && !d.hasOpen}
-                  onChange={() => { setDay(d.key); setSlotId(d.slots.find((s) => s.status === "OPEN")?.templateId ?? null); }} />
+                  onChange={() => { setDay(d.key); setSlotId(d.slots.find((s) => s.status === "OPEN")?.templateId ?? null); clear("slot"); }} />
                 {d.word}, {dayLong(d)}
                 <small>{d.hasOpen ? "Slots available" : "No slots left"}</small>
               </label>
@@ -165,24 +257,24 @@ export default function CheckoutForm(p: Props) {
           </div>
           {day === "tomorrow" && <p className="hint" style={{ marginBottom: 10 }}>Tomorrow&apos;s orders are packed from tomorrow&apos;s fresh catch. Your order helps us plan how much to bring in.</p>}
           {dayData.slots.length === 0 ? <p className="status error">No delivery slots are set up for this store.</p> : (
-            <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+            <fieldset id="slots" tabIndex={-1} style={{ border: 0, padding: 0, margin: 0, outline: "none" }}>
               <legend className="visually-hidden">Choose a delivery slot for {dayData.word.toLowerCase()}</legend>
               <div className="opts">
                 {dayData.slots.map((s) => (
                   <label key={s.templateId} className="opt">
-                    <input type="radio" name="slot" value={s.templateId} checked={slotId === s.templateId} disabled={s.status !== "OPEN"} onChange={() => setSlotId(s.templateId)} />
+                    <input type="radio" name="slot" value={s.templateId} checked={slotId === s.templateId} disabled={s.status !== "OPEN"} onChange={() => { setSlotId(s.templateId); clear("slot"); }} />
                     {s.label}
                     <small>{s.status === "FULL" ? "Full" : s.status === "CLOSED" ? "Closed" : `${s.placesLeft} ${s.placesLeft === 1 ? "place" : "places"} left`}</small>
                   </label>
                 ))}
               </div>
+              {err("slot")}
             </fieldset>
           )}
         </section>
 
         <section className="card pad" aria-labelledby="pay-h">
           <h2 id="pay-h" style={{ fontSize: 22, marginBottom: 4 }}>3. Payment</h2>
-          <p className="banner" style={{ margin: "8px 0 12px" }}>Test payment: no real money is charged. Never enter a real card number.</p>
           <fieldset style={{ border: 0, padding: 0, margin: "0 0 14px" }}>
             <legend className="visually-hidden">Payment method</legend>
             <div className="opts">
@@ -195,13 +287,13 @@ export default function CheckoutForm(p: Props) {
           {method === "CARD" && (
             <div className="form2">
               <div className="field span2"><label htmlFor="cname">Name on card</label>
-                <input id="cname" value={card.name} onChange={(e) => setCard({ ...card, name: e.target.value })} autoComplete="cc-name" /></div>
+                <input id="cname" value={card.name} onChange={(e) => { setCard({ ...card, name: e.target.value }); clear("cardName"); }} autoComplete="cc-name" {...bad("cardName")} />{err("cardName")}</div>
               <div className="field span2"><label htmlFor="cnum">Card number</label>
-                <input id="cnum" value={card.number} onChange={(e) => setCard({ ...card, number: groupCard(e.target.value) })} inputMode="numeric" autoComplete="cc-number" placeholder="4111 1111 1111 1111" /></div>
+                <input id="cnum" value={card.number} onChange={(e) => { setCard({ ...card, number: groupCard(e.target.value) }); clear("cardNumber"); }} inputMode="numeric" autoComplete="cc-number" placeholder="4111 1111 1111 1111" {...bad("cardNumber")} />{err("cardNumber")}</div>
               <div className="field"><label htmlFor="cexp">Expiry (MM/YY)</label>
-                <input id="cexp" value={card.expiry} onChange={(e) => setCard({ ...card, expiry: fixExpiry(e.target.value) })} inputMode="numeric" autoComplete="cc-exp" placeholder="12/30" /></div>
+                <input id="cexp" value={card.expiry} onChange={(e) => { setCard({ ...card, expiry: fixExpiry(e.target.value) }); clear("cardExpiry"); }} inputMode="numeric" autoComplete="cc-exp" placeholder="12/30" {...bad("cardExpiry")} />{err("cardExpiry")}</div>
               <div className="field"><label htmlFor="ccvv">CVV</label>
-                <input id="ccvv" type="password" value={card.cvv} onChange={(e) => setCard({ ...card, cvv: e.target.value.replace(/\D/g, "").slice(0, 4) })} inputMode="numeric" autoComplete="cc-csc" /></div>
+                <input id="ccvv" type="password" value={card.cvv} onChange={(e) => { setCard({ ...card, cvv: e.target.value.replace(/\D/g, "").slice(0, 4) }); clear("cardCvv"); }} inputMode="numeric" autoComplete="cc-csc" {...bad("cardCvv")} />{err("cardCvv")}</div>
               <p className="hint span2">Test cards: {SUCCESS_TEST_CARD.replace(/(.{4})/g, "$1 ").trim()} succeeds, {DECLINED_TEST_CARD.replace(/(.{4})/g, "$1 ").trim()} is declined. Use any future expiry and any CVV. We never store the card number.</p>
             </div>
           )}
@@ -209,13 +301,12 @@ export default function CheckoutForm(p: Props) {
             <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
               <legend className="lbl" style={{ marginBottom: 8 }}>Choose a wallet</legend>
               <div className="opts">{WALLET_PROVIDERS.map((w) => <label key={w} className="opt"><input type="radio" name="wallet" checked={wallet === w} onChange={() => setWallet(w)} />{WALLET_LABELS[w]}</label>)}</div>
-              <p className="hint" style={{ marginTop: 8 }}>In this demo the wallet approves instantly.</p>
             </fieldset>
           )}
           {method === "NETBANKING" && (
             <div className="field" style={{ maxWidth: 320 }}><label htmlFor="bank">Choose your bank</label>
               <select id="bank" value={bank} onChange={(e) => setBank(e.target.value as (typeof BANKS)[number])}>{BANKS.map((b) => <option key={b} value={b}>{b} Bank</option>)}</select>
-              <p className="hint">In this demo the bank approves instantly.</p></div>
+            </div>
           )}
           {method === "COD" && <p className="hint">Pay in cash when your order arrives. Please keep the exact amount ready.</p>}
         </section>
@@ -229,8 +320,9 @@ export default function CheckoutForm(p: Props) {
           <div><dt>Delivery</dt><dd>{formatRupees(p.deliveryPaise)}</dd></div>
           <div className="tot"><dt>Total</dt><dd>{formatRupees(p.totalPaise)}</dd></div>
         </dl>
-        <p className="hint" style={{ margin: "8px 0 14px" }}>Your price is fixed now. If we pack a little over, you are not charged more.{p.isDemo ? " This is a demo order: no real payment or delivery." : ""}</p>
-        <button type="submit" className="btn cta wide" disabled={busy || slotId == null}>{busy ? "Placing your order..." : placeLabel}</button>
+        {p.gstPaise > 0 && <p className="hint" style={{ marginTop: 6 }}>Total includes GST of {formatRupees(p.gstPaise)}.</p>}
+        <p className="hint" style={{ margin: "8px 0 14px" }}>Your price is fixed now. If we pack a little over, you are not charged more.</p>
+        <button type="submit" className="btn cta wide" disabled={busy}>{busy ? <FishBusy label={stage} /> : placeLabel}</button>
         <p style={{ marginTop: 12 }}><Link href="/cart" className="lk">Back to cart</Link></p>
       </aside>
     </form>

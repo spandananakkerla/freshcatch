@@ -71,3 +71,14 @@ Vertical timeline (list semantics, current step `aria-current="step"`), timestam
 
 ## 8. Content tone
 Plain language (lower-secondary reading level, WCAG 3.1.5), short sentences, Indian English, ₹ with grouping (₹1,250), units spelled consistently (g, kg).
+
+
+---
+
+## Update 2026-12-16 (interface changes since this document was written)
+- **Feedback on every action:** a swimming fish with a word that says what is happening ("Scaling...", "Weighing...", "Into the basket...", "Saving your review...", "Cancelling..."); the Pay button stays busy with stage words until the order page opens; the row shows the change at once.
+- **Location dialog:** instant answer for a store city or a common spelling (Banglore, Bombay), a "nearest store" message with a Browse button outside a store's area, a note that cart items stay when the location changes.
+- **Product page:** the picture follows the chosen cut; reviews, the "Customers say" box, and a review form for customers who have received the product.
+- **Product list:** filters, search and sort answer instantly in the browser; the address bar follows them.
+- **Checkout:** problems shown beside the field before anything is sent; the form resets only what depends on the store when the store changes; saved addresses outside the store's city cannot be chosen.
+- **Pages added:** FAQ (open-and-close answers), Privacy, Accessibility.

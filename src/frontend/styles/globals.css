@@ -131,3 +131,98 @@ table.t caption{text-align:left;padding:14px 14px 4px;font-weight:700;font-size:
 .num{text-align:right;font-variant-numeric:tabular-nums}
 .tag-warn{color:var(--bad);font-weight:700}
 @media (max-width:900px){.adm{grid-template-columns:1fr}.side{display:block!important;padding:12px}.side nav{display:flex;flex-wrap:wrap;gap:6px}.side nav a{margin:0}.kpis,.kpis.three{grid-template-columns:1fr 1fr}.cutrow{grid-template-columns:1fr 1fr}.am{padding:16px 14px 30px}.bars div{grid-template-columns:80px 1fr 60px}}
+
+/* Small spinner shown inside a button while an action is running (feedback for slow actions). */
+.spin{display:inline-block;width:1em;height:1em;margin-right:.45em;vertical-align:-.12em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:fc-spin .7s linear infinite}
+@keyframes fc-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+
+/* Swimming fish shown while an action is working (FishBusy). Theme colours only. */
+.fishbusy{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.fb-water{position:relative;display:inline-block;width:46px;height:22px;overflow:hidden;border-radius:11px;background:color-mix(in srgb,var(--brand) 14%,transparent)}
+.fb-fish{position:absolute;left:0;top:3px;animation:fb-swim 1.6s ease-in-out infinite alternate}
+.fb-body{fill:var(--brand)}.fb-tail{fill:var(--brand);transform-origin:11px 10px;animation:fb-wag .35s ease-in-out infinite alternate}
+.fb-fin{fill:color-mix(in srgb,var(--brand) 70%,var(--ink))}.fb-belly{fill:color-mix(in srgb,var(--brand) 45%,white)}
+.fb-eye{fill:var(--ink)}.fb-shine{fill:#fff}
+.fb-bub{position:absolute;bottom:2px;width:3px;height:3px;border-radius:50%;background:color-mix(in srgb,var(--brand) 55%,white);opacity:0;animation:fb-bubble 1.6s ease-in infinite}
+.fb-b1{left:12px}.fb-b2{left:28px;animation-delay:.8s}
+@keyframes fb-swim{from{transform:translateX(0) translateY(0)}50%{transform:translateX(7px) translateY(-1px)}to{transform:translateX(15px) translateY(1px)}}
+@keyframes fb-wag{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+@keyframes fb-bubble{0%{transform:translateY(0);opacity:0}30%{opacity:.9}100%{transform:translateY(-16px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.fb-fish,.fb-tail,.fb-bub{animation:none}.fb-fish{left:8px}}
+
+/* Ratings and reviews (D-097). */
+.starsro{position:relative;display:inline-block;line-height:1;letter-spacing:2px;vertical-align:-.1em}
+.starsro .sr-bg{color:color-mix(in srgb,var(--ink) 18%,transparent)}
+.starsro .sr-fg{position:absolute;left:0;top:0;overflow:hidden;white-space:nowrap;color:var(--cta)}
+.rategrp{display:flex;gap:4px}
+.ratebtn{font-size:30px;line-height:1;width:44px;height:44px;border-radius:10px;border:2px solid var(--line);background:var(--surface);color:color-mix(in srgb,var(--ink) 30%,transparent);cursor:pointer}
+.ratebtn.on{color:var(--cta);border-color:var(--cta)}
+.revhead{display:grid;grid-template-columns:auto auto 1fr;gap:20px;align-items:center}
+.revavg{font-size:40px;font-family:var(--head)}
+.revdist{display:grid;gap:3px;font-size:13px;min-width:180px}
+.revdist li{display:grid;grid-template-columns:44px 1fr 24px;gap:8px;align-items:center}
+.revdist i{height:8px;border-radius:4px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden;display:block}
+.revdist s{display:block;height:100%;background:var(--cta);text-decoration:none}
+.saybox{border-top:1px solid var(--line);padding-top:12px}
+.revtags{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.revtags li{border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:14px;background:var(--tile)}
+.revlist{margin-top:14px}
+@media (max-width:700px){.revhead{grid-template-columns:1fr}}
+
+/* Questions and answers (FAQ page). */
+.faqs{display:grid;gap:10px}
+.faqs details{padding:0}
+.faqs summary{cursor:pointer;padding:16px 20px;font-weight:600;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.faqs summary::-webkit-details-marker{display:none}
+.faqs summary::after{content:"+";font-size:22px;line-height:1;color:var(--brand)}
+.faqs details[open] summary::after{content:"\2212"}
+.faqs details>p{padding:0 20px 18px;color:var(--muted);max-width:70ch}
+.faqs summary:focus-visible{outline:3px solid var(--cta);outline-offset:2px;border-radius:12px}
+
+/* Invoice (printable). */
+.invoice{padding:28px 32px;max-width:900px}
+.invoice h1{font-size:30px}
+.invoice h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px;font-family:var(--body);font-weight:700}
+.invoice p{margin:0 0 2px}
+.inv-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:18px}
+.inv-seller{display:grid;gap:2px;text-align:right}.inv-seller b{font-size:20px}
+.inv-parties{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 24px;margin-bottom:20px}
+.inv-scroll{overflow-x:auto}
+.inv-table{width:100%;border-collapse:collapse;font-size:15px}
+.inv-table th,.inv-table td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+.inv-table thead th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-bottom:2px solid var(--ink);white-space:nowrap}
+.inv-table tbody th{font-weight:700;text-transform:none;letter-spacing:0;color:var(--ink);font-size:15px}
+.inv-table th small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.inv-table .num{text-align:right;white-space:nowrap}
+.inv-total{margin:14px 0 0 auto;max-width:340px;display:grid;gap:6px}
+.inv-total>div{display:flex;justify-content:space-between;gap:16px}
+.inv-total dd{margin:0;font-weight:700}
+.inv-total .grand{border-top:2px solid var(--ink);padding-top:8px;font-size:18px}
+@media (max-width:700px){.invoice{padding:18px}.inv-parties{grid-template-columns:1fr}.inv-head{flex-direction:column}.inv-seller{text-align:left}}
+@media print{
+  .hdr,.foot,.skip-link,.no-print,dialog,.crumbs{display:none!important}
+  body{background:#fff!important;color:#000!important}
+  .in.page{max-width:none;padding:0}
+  .invoice{border:0!important;box-shadow:none!important;padding:0;max-width:none}
+  .muted,.hint,.invoice h2,.inv-table thead th,.inv-table th small{color:#444!important}
+  a{color:inherit;text-decoration:none}
+}
+
+/* Chat with Jinn. */
+.chatbtn{position:fixed;right:18px;bottom:18px;z-index:40;border:0;border-radius:999px;padding:12px 18px;font-weight:700;font-size:16px;background:var(--cta);color:var(--onCta);box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer}
+.chatbtn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.chatwin{position:fixed;right:18px;bottom:76px;z-index:41;width:min(380px,calc(100vw - 24px));height:min(540px,calc(100vh - 110px));display:flex;flex-direction:column;background:var(--surface);color:var(--ink);border:2px solid var(--ink);border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.3);overflow:hidden}
+.chathead{display:flex;gap:8px;align-items:baseline;padding:12px 14px;border-bottom:1px solid var(--line)}
+.chathead .linkbtn{margin-left:auto}
+.chatbody{flex:1;overflow-y:auto;padding:12px;display:grid;gap:8px;align-content:start}
+.jmsg,.mmsg{padding:9px 12px;border-radius:14px;max-width:88%;white-space:pre-line;line-height:1.4}
+.jmsg{background:var(--tile);justify-self:start}
+.mmsg{background:var(--brand);color:var(--onBrand);justify-self:end}
+.srcchip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 9px;margin:0 2px;font-size:13px;background:var(--surface);color:var(--ink);text-decoration:none}
+.srcchip:hover{text-decoration:underline}
+.chatsug{display:flex;flex-wrap:wrap;gap:6px}
+.chatform{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+.chatform input{flex:1;min-width:0}
+@media (max-width:520px){.chatwin{right:8px;bottom:70px}}
+@media print{.chatbtn,.chatwin{display:none!important}}

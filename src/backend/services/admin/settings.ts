@@ -1,0 +1,72 @@
+import { prisma } from "@/backend/db/client";
+import { audit } from "@/backend/services/admin/audit";
+import { AdminError } from "@/backend/services/admin/catalogue";
+import { getCleaningFeePaise } from "@/backend/services/cart";
+import { forgetGstRates, getGstRates } from "@/backend/services/gst";
+import { forgetGlobalSlotCapacity, getGlobalSlotCapacity } from "@/backend/services/slot-capacity";
+import { forgetStoreList } from "@/backend/services/store";
+import type { SettingsInput } from "@/backend/validation/admin";
+import { resolveCapacity } from "@/shared/rules/capacity";
+import { slotLabel } from "@/shared/rules/slots";
+import { istToday } from "@/shared/rules/time";
+import type { AdminSettings } from "@/shared/types/admin";
+
+/** The settings of the store the admin is working in, plus the global ones that apply to every store. */
+export async function getSettings(storeId: number): Promise<AdminSettings> {
+  const [store, global, cleaning, gst] = await Promise.all([
+    prisma.darkStore.findUniqueOrThrow({ where: { id: storeId }, include: { slotTemplates: { orderBy: { startTime: "asc" } } } }),
+    getGlobalSlotCapacity(),
+    getCleaningFeePaise(),
+    getGstRates(),
+  ]);
+  return {
+    global: { slotCapacity: global, cleaningFeePaise: cleaning, gstItemsPercent: gst.itemsPercent, gstFeesPercent: gst.feesPercent },
+    store: { id: store.id, name: store.name, slotCapacity: store.slotCapacity, deliveryFeePaise: store.deliveryFeePaise, minOrderPaise: store.minOrderPaise, serviceRadiusKm: store.serviceRadiusKm, gstin: store.gstin },
+    slots: store.slotTemplates.map((t) => ({ id: t.id, start: t.startTime, end: t.endTime, label: slotLabel(t.startTime, t.endTime), cutoffMinutes: t.cutoffMinutes, capacity: t.capacity })),
+  };
+}
+
+/**
+ * Saves the settings in one step. A new slot limit is applied to today's and future slots, but never below the orders
+ * already booked in them: in that case nothing is saved and the message says which slot is the problem.
+ */
+export async function saveSettings(storeId: number, input: SettingsInput, actor: { id: number; email: string }): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const before = await getSettings(storeId);
+    const own = await tx.slotTemplate.findMany({ where: { darkStoreId: storeId }, select: { id: true } });
+    if (input.slots?.some((s) => !own.some((t) => t.id === s.id))) throw new AdminError("A slot you changed does not belong to this store.", 404);
+
+    if (input.global) {
+      await tx.appSetting.upsert({ where: { key: "slot_capacity_default" }, update: { value: input.global.slotCapacity }, create: { key: "slot_capacity_default", value: input.global.slotCapacity } });
+      await tx.appSetting.upsert({ where: { key: "cleaning_fee_paise" }, update: { value: input.global.cleaningFeePaise }, create: { key: "cleaning_fee_paise", value: input.global.cleaningFeePaise } });
+    }
+    if (input.global) {
+      await tx.appSetting.upsert({ where: { key: "gst_items_percent" }, update: { value: input.global.gstItemsPercent }, create: { key: "gst_items_percent", value: input.global.gstItemsPercent } });
+      await tx.appSetting.upsert({ where: { key: "gst_fees_percent" }, update: { value: input.global.gstFeesPercent }, create: { key: "gst_fees_percent", value: input.global.gstFeesPercent } });
+    }
+    if (input.store) await tx.darkStore.update({ where: { id: storeId }, data: { gstin: input.store.gstin ? input.store.gstin.trim().toUpperCase() : null, slotCapacity: input.store.slotCapacity, deliveryFeePaise: input.store.deliveryFeePaise, minOrderPaise: input.store.minOrderPaise, serviceRadiusKm: input.store.serviceRadiusKm } });
+    for (const s of input.slots ?? []) await tx.slotTemplate.update({ where: { id: s.id }, data: { capacity: s.capacity, cutoffMinutes: s.cutoffMinutes } });
+
+    // Bring today's and future slot instances up to the new limits. A global change reaches every store.
+    // Few queries on purpose (each one is a round trip): read everything once, check in memory, then one update per limit value.
+    const globalNow = input.global ? input.global.slotCapacity : before.global.slotCapacity;
+    const stores = await tx.darkStore.findMany({ where: input.global ? {} : { id: storeId }, include: { slotTemplates: true } });
+    const today = istToday();
+    const templates = stores.flatMap((st) => st.slotTemplates.map((t) => ({ t, st, effective: resolveCapacity(t.capacity, st.slotCapacity, globalNow).value })));
+    const instances = await tx.slotInstance.findMany({ where: { templateId: { in: templates.map((x) => x.t.id) }, date: { gte: today } }, orderBy: { date: "asc" } });
+    for (const x of templates) {
+      const tooFull = instances.find((i) => i.templateId === x.t.id && i.bookedCount > x.effective);
+      if (tooFull) {
+        const when = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short" }).format(tooFull.date);
+        throw new AdminError(`The ${slotLabel(x.t.startTime, x.t.endTime)} slot on ${when}${x.st.id === storeId ? "" : ` at ${x.st.name}`} already has ${tooFull.bookedCount} orders, so its limit cannot be lower than ${tooFull.bookedCount}. Nothing was changed.`, 409);
+      }
+    }
+    const byValue = new Map<number, number[]>();
+    for (const x of templates) byValue.set(x.effective, [...(byValue.get(x.effective) ?? []), x.t.id]);
+    for (const [capacity, ids] of byValue) await tx.slotInstance.updateMany({ where: { templateId: { in: ids }, date: { gte: today } }, data: { capacity } });
+    await audit(tx, actor.email, "SETTINGS_UPDATE", "DarkStore", storeId, before, input);
+  }, { timeout: 30_000, maxWait: 10_000 });
+  forgetStoreList();
+  forgetGlobalSlotCapacity();
+  forgetGstRates();
+}

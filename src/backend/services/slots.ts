@@ -1,5 +1,7 @@
 import { TRACKING_MODE } from "@/backend/config";
 import { prisma } from "@/backend/db/client";
+import { getGlobalSlotCapacity } from "@/backend/services/slot-capacity";
+import { resolveCapacity } from "@/shared/rules/capacity";
 import { slotLabel, slotStatus, toMinutes } from "@/shared/rules/slots";
 import { STORE_TIME_ZONE, addDays, dayKey, istToday } from "@/shared/rules/time";
 import type { SlotDay, SlotDays, TodaySlot } from "@/shared/types/slots";
@@ -18,13 +20,15 @@ function istMinutesNow(now: Date): number {
 export async function getSlotDays(storeId: number, now: Date = new Date()): Promise<SlotDays> {
   const today = istToday(now);
   const tomorrow = addDays(today, 1);
-  const [templates, demoCutoff] = await Promise.all([
+  const [templates, demoCutoff, storeRow, globalCapacity] = await Promise.all([
     prisma.slotTemplate.findMany({
       where: { darkStoreId: storeId },
       orderBy: { startTime: "asc" },
       include: { instances: { where: { date: { in: [today, tomorrow] } } } },
     }),
     prisma.appSetting.findUnique({ where: { key: "demo_slot_cutoff_minutes" } }),
+    prisma.darkStore.findUnique({ where: { id: storeId }, select: { slotCapacity: true } }),
+    getGlobalSlotCapacity(),
   ]);
   const nowMin = istMinutesNow(now);
   const demoCutoffMin = typeof demoCutoff?.value === "number" ? demoCutoff.value : 15;
@@ -32,7 +36,7 @@ export async function getSlotDays(storeId: number, now: Date = new Date()): Prom
   const build = (date: Date, isToday: boolean): TodaySlot[] =>
     templates.map((t) => {
       const inst = t.instances.find((i) => i.date.getTime() === date.getTime());
-      const capacity = inst?.capacity ?? t.capacity;
+      const capacity = inst?.capacity ?? resolveCapacity(t.capacity, storeRow?.slotCapacity, globalCapacity).value;
       const booked = inst?.bookedCount ?? 0;
       const cutoffMin = TRACKING_MODE === "demo" ? demoCutoffMin : t.cutoffMinutes;
       const status = isToday

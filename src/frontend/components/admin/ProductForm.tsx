@@ -6,12 +6,14 @@ import { useRef, useState } from "react";
 import { CATEGORY_LABELS, TAG_LABELS, cutLabel, type CategoryKey, type CutKey, type TagKey } from "@/shared/labels";
 import { cutProblems, rupeesToPaise } from "@/shared/rules/catalogue";
 import type { AdminProductDetail } from "@/shared/types/admin";
+import ImagePicker from "@/frontend/components/admin/ImagePicker";
+import { imageSet } from "@/shared/images";
 
 const ALL_CUTS: CutKey[] = ["WHOLE", "CURRY_CUT", "BONELESS", "WHOLE_SKIN_ON", "WHOLE_SKIN_OFF"];
 const CATS = Object.keys(CATEGORY_LABELS) as CategoryKey[];
 const TAGS = Object.keys(TAG_LABELS) as TagKey[];
 
-interface CutState { cut: CutKey; existed: boolean; active: boolean; price: string; yield: string; min: string; max: string }
+interface CutState { cut: CutKey; existed: boolean; active: boolean; price: string; yield: string; min: string; max: string; imageId: number | null; thumb: string | null }
 
 export default function ProductForm({ product }: { product: AdminProductDetail | null }) {
   const router = useRouter();
@@ -21,12 +23,14 @@ export default function ProductForm({ product }: { product: AdminProductDetail |
   const [slug, setSlug] = useState(product?.slug ?? "");
   const [category, setCategory] = useState<CategoryKey>(product?.category ?? "CHICKEN");
   const [description, setDescription] = useState(product?.description ?? "");
+  const [imageId, setImageId] = useState<number | null>(product?.imageId ?? null);
+  const [imageThumb, setImageThumb] = useState<string | null>(imageSet(product?.imageId, product?.imageUrl)?.thumb ?? null);
   const [active, setActive] = useState(product?.active ?? true);
   const [tags, setTags] = useState<TagKey[]>(product?.tags ?? []);
   const [cuts, setCuts] = useState<CutState[]>(
     ALL_CUTS.map((c) => {
       const e = product?.cuts.find((x) => x.cut === c);
-      return { cut: c, existed: !!e, active: e?.active ?? false, price: e ? String(e.pricePerKgPaise / 100) : "", yield: e ? String(e.yieldPercent) : "", min: e ? String(e.servesMin) : "2", max: e ? String(e.servesMax) : "3" };
+      return { cut: c, existed: !!e, active: e?.active ?? false, price: e ? String(e.pricePerKgPaise / 100) : "", yield: e ? String(e.yieldPercent) : "", min: e ? String(e.servesMin) : "2", max: e ? String(e.servesMax) : "3", imageId: e?.imageId ?? null, thumb: imageSet(e?.imageId)?.thumb ?? null };
     }),
   );
   const [busy, setBusy] = useState(false);
@@ -43,7 +47,7 @@ export default function ProductForm({ product }: { product: AdminProductDetail |
     for (const c of used) {
       const paise = rupeesToPaise(c.price);
       if (c.active && paise === null) return fail(`Enter a price for ${cutLabel(category, c.cut)}.`);
-      payloadCuts.push({ cut: c.cut, pricePerKgPaise: paise ?? 0, yieldPercent: Number(c.yield), servesMin: Number(c.min) || 2, servesMax: Number(c.max) || 3, active: c.active });
+      payloadCuts.push({ cut: c.cut, pricePerKgPaise: paise ?? 0, yieldPercent: Number(c.yield), servesMin: Number(c.min) || 2, servesMax: Number(c.max) || 3, active: c.active, imageId: c.imageId });
     }
     // The same rules the server applies, so the admin sees problems before sending.
     const problems = cutProblems(payloadCuts.filter((c) => c.active || c.pricePerKgPaise > 0));
@@ -52,7 +56,7 @@ export default function ProductForm({ product }: { product: AdminProductDetail |
     const res = await fetch(editing ? `/api/admin/products/${product!.id}` : "/api/admin/products", {
       method: editing ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, slug: editing ? undefined : slug || undefined, category, description, active, tags, cuts: payloadCuts }),
+      body: JSON.stringify({ name, slug: editing ? undefined : slug || undefined, category, description, imageId, active, tags, cuts: payloadCuts }),
     });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
@@ -75,6 +79,7 @@ export default function ProductForm({ product }: { product: AdminProductDetail |
         <div className="field"><label htmlFor="pcat">Category</label>
           <select id="pcat" value={category} onChange={(e) => setCategory(e.target.value as CategoryKey)}>{CATS.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</select></div>
         <div className="field"><label htmlFor="pdesc">Description</label><textarea id="pdesc" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={600} required /></div>
+        <ImagePicker id="pimg" label="Photo (optional)" thumb={imageThumb} hint="Shown on the product page and in lists. Without one, a drawing is shown. JPEG, PNG or WebP, up to 5 MB." onChange={(id, thumb) => { setImageId(id); setImageThumb(thumb); }} />
         <fieldset style={{ border: 0, padding: 0, margin: "0 0 14px" }}>
           <legend className="lbl">Good for</legend>
           <div className="opts">
@@ -100,6 +105,7 @@ export default function ProductForm({ product }: { product: AdminProductDetail |
             <div className="field"><label htmlFor={`mn-${c.cut}`}>Serves (500 g) from</label><input id={`mn-${c.cut}`} inputMode="numeric" value={c.min} onChange={(e) => setCut(c.cut, { min: e.target.value })} disabled={!c.active} /></div>
             <div className="field"><label htmlFor={`mx-${c.cut}`}>to</label><input id={`mx-${c.cut}`} inputMode="numeric" value={c.max} onChange={(e) => setCut(c.cut, { max: e.target.value })} disabled={!c.active} /></div>
             <span className="hint">{c.existed ? (c.active ? "On sale" : "Switched off") : c.active ? "New" : ""}</span>
+            {c.active && <div style={{ gridColumn: "1 / -1" }}><ImagePicker id={`img-${c.cut}`} label={`Photo of ${cutLabel(category, c.cut).toLowerCase()} (optional)`} thumb={c.thumb} hint="Shown when a customer picks this cut. Without one, the product photo is used." onChange={(id, thumb) => setCut(c.cut, { imageId: id, thumb })} /></div>}
           </div>
         ))}
       </section>
