@@ -18,6 +18,10 @@ export default function SettingsForm({ settings }: { settings: AdminSettings }) 
   const [clean, setClean] = useState(rs(settings.global.cleaningFeePaise));
   const [gstItems, setGstItems] = useState(String(settings.global.gstItemsPercent));
   const [gstFees, setGstFees] = useState(String(settings.global.gstFeesPercent));
+  const [jOn, setJOn] = useState(settings.jinn.enabled);
+  const [jGuest, setJGuest] = useState(settings.jinn.guestAccess);
+  const [jMin, setJMin] = useState(String(settings.jinn.perMin));
+  const [jDay, setJDay] = useState(String(settings.jinn.perDay));
   const [gstin, setGstin] = useState(settings.store.gstin ?? "");
   const [sCap, setSCap] = useState(settings.store.slotCapacity === null ? "" : String(settings.store.slotCapacity));
   const [fee, setFee] = useState(rs(settings.store.deliveryFeePaise));
@@ -43,6 +47,7 @@ export default function SettingsForm({ settings }: { settings: AdminSettings }) 
     }
     for (const [name, v] of [["Cleaning fee", clean], ["Delivery fee", fee], ["Minimum order", min]] as const) if (rupeesToPaise(v) === null) return `${name}: enter an amount in rupees.`;
     for (const [name, v] of [["GST on food items", gstItems], ["GST on fees", gstFees]] as const) if (!(Number(v) >= 0 && Number(v) <= 40) || v.trim() === "") return `${name}: enter a percentage from 0 to 40.`;
+    for (const [name, v, max] of [["Jinn messages per minute", jMin, 100], ["Jinn messages per day", jDay, 5000]] as const) if (!/^\d+$/.test(v) || Number(v) < 1 || Number(v) > max) return `${name}: enter a whole number from 1 to ${max}.`;
     if (gstin.trim() !== "") { const gp = gstinProblem(gstin); if (gp) return `GSTIN: ${gp}`; }
     const r = Number(radius);
     if (!(r >= 1 && r <= 200)) return "Delivery radius: enter km from 1 to 200.";
@@ -64,6 +69,7 @@ export default function SettingsForm({ settings }: { settings: AdminSettings }) 
         body: JSON.stringify({
           global: { slotCapacity: globalNum, cleaningFeePaise: rupeesToPaise(clean), gstItemsPercent: Number(gstItems), gstFeesPercent: Number(gstFees) },
           store: { gstin: gstin.trim() === "" ? null : gstin.trim().toUpperCase(), slotCapacity: num(sCap), deliveryFeePaise: rupeesToPaise(fee), minOrderPaise: rupeesToPaise(min), serviceRadiusKm: Number(radius) },
+          jinn: { enabled: jOn, guestAccess: jGuest, perMin: Number(jMin), perDay: Number(jDay) },
           slots: slots.map((s) => ({ id: s.id, capacity: num(s.cap), cutoffMinutes: Number(s.cutoff) })),
         }),
       }).catch(() => null);
@@ -88,6 +94,17 @@ export default function SettingsForm({ settings }: { settings: AdminSettings }) 
           <div className="field"><label htmlFor="g-clean">Clean and scale fee per pack (₹)</label><input id="g-clean" inputMode="decimal" value={clean} onChange={(e) => setClean(e.target.value)} /></div>
           <div className="field"><label htmlFor="g-gi">GST on food items (%)</label><input id="g-gi" inputMode="decimal" value={gstItems} onChange={(e) => setGstItems(e.target.value)} aria-describedby="g-gh" /><span id="g-gh" className="hint">Prices already include GST. Fresh unpackaged meat and fish are usually 0.</span></div>
           <div className="field"><label htmlFor="g-gf">GST on delivery and cleaning fees (%)</label><input id="g-gf" inputMode="decimal" value={gstFees} onChange={(e) => setGstFees(e.target.value)} /></div>
+        </div>
+      </section>
+
+      <section className="card pad" style={{ marginTop: 16 }}>
+        <h2>Jinn, the chat assistant</h2>
+        <p className="hint">Applies to every store. Switch Jinn off here if it misbehaves; the chat button then disappears for everyone.</p>
+        <div className="form2" style={{ marginTop: 10, alignItems: "start" }}>
+          <div className="field chkrow"><label><input type="checkbox" checked={jOn} onChange={(e) => setJOn(e.target.checked)} /> Jinn is switched on</label></div>
+          <div className="field chkrow"><label><input type="checkbox" checked={jGuest} onChange={(e) => setJGuest(e.target.checked)} disabled={!jOn} /> Let visitors who are not logged in use Jinn</label><span className="hint">Off is safer: visitors cannot get orders or tickets, and every message costs money.</span></div>
+          <div className="field"><label htmlFor="j-min">Messages allowed per person per minute</label><input id="j-min" inputMode="numeric" value={jMin} onChange={(e) => setJMin(e.target.value)} /></div>
+          <div className="field"><label htmlFor="j-day">Messages allowed per person per day</label><input id="j-day" inputMode="numeric" value={jDay} onChange={(e) => setJDay(e.target.value)} /></div>
         </div>
       </section>
 

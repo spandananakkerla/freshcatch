@@ -5,7 +5,9 @@ import { PrismaClient } from "@/generated/prisma/client";
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 export function createPrisma(): PrismaClient {
-  const connectionString = process.env.DATABASE_URL;
+  // APP_DATABASE_URL (when set) wins over DATABASE_URL: Vercel locks the variables its Neon connection manages, so a
+  // database in another region is switched on by adding this one of our own (D-121).
+  const connectionString = process.env.APP_DATABASE_URL?.trim() || process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set. Copy .env.example to .env and add your Neon connection string.");
   }

@@ -16,7 +16,7 @@ export const PRIVACY: PolicyDoc = {
       "Your account: name, email and a password. The password is stored only in scrambled (hashed) form, so we cannot read it.",
       "Delivery: the addresses you enter or save, and the phone number you give for delivery.",
       "Orders: what you ordered, the slot, and the payment method. For cards we keep only the last four digits. We never store your full card number or CVV.",
-      "Reviews and support: ratings and reviews you write (shown with your first name and last initial) and the support tickets you open.",
+      "Reviews and support: ratings and reviews you write (shown with your first name and last initial) and the support tickets you open. Your messages to the chat assistant and its replies are kept so our team can check that it answers well and follow up on problems.",
     ] },
     { heading: "Cookies", paragraphs: ["We use two small cookies: one keeps you logged in, and one remembers the delivery location you chose, for up to a year. We do not use advertising or tracking cookies."] },
     { heading: "Your location", paragraphs: ["Use my location asks your browser for permission first. The coordinates are sent once to OpenStreetMap to find your city and pincode. If you use it while adding an address, the coordinates are saved with that address so we can check it is in our delivery area. Typing a city or pincode in the location box also sends that text to OpenStreetMap."] },

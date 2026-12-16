@@ -55,7 +55,22 @@ async function searchCatalogue(store: StoreCtx | null, query: string, limit: num
     })
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+    .slice(0, limit)
+    .concat(categoryListing(store, products, cats, toks));
+}
+
+/** "What are the mutton options?": one source for the product list page already filtered to that category. */
+function categoryListing(store: StoreCtx | null, products: Awaited<ReturnType<typeof listProducts>>, cats: Set<string>, toks: string[]): Hit[] {
+  if (cats.size !== 1) return [];
+  // A question that names a product ("chicken breast") wants that product, not the whole list.
+  const other = toks.filter((t) => !CATEGORY_WORDS[t]);
+  if (products.some((p) => other.some((t) => p.name.toLowerCase().includes(t)))) return [];
+  const cat = [...cats][0];
+  const inCat = products.filter((p) => p.category === cat && p.stockState !== "SOLD_OUT");
+  if (inCat.length === 0) return [];
+  const label = cat.charAt(0) + cat.slice(1).toLowerCase();
+  const list = inCat.map((p) => `${p.name} from ${formatRupees(Math.min(...p.cuts.map((c) => c.pricePerKgPaise)))}/kg`).join("; ");
+  return [{ score: 50, src: { id: `CAT-${cat}`, title: `All ${label.toLowerCase()} products`, url: `/products?category=${cat}` }, text: `${inCat.length} ${label.toLowerCase()} products in stock${store ? ` at ${store.name}` : ""}: ${list}. The product list page filtered to ${label.toLowerCase()} shows them all.` }];
 }
 
 type Hit = { text: string; src: SourceItem; score: number };
@@ -79,10 +94,10 @@ const RECIPE_WORDS = /\b(recipe|recipes|cook\w*|make|dish|dishes|curry|fry|grill
 
 /** The customer's store's delivery slots for today and tomorrow, with places left (one source: SLT-<store>). */
 async function slotHit(store: StoreCtx | null): Promise<Hit | null> {
-  if (!store) return { score: 6, src: { id: "SLT-0", title: "Delivery slots", url: "/faq" }, text: "Delivery slots depend on the store. The customer has not set a location yet. Each day has five two-hour slots (8-10 AM, 10 AM-12 PM, 12-2 PM, 2-4 PM, 4-6 PM); the exact ones open depend on the store, so ask them to set their location." };
+  if (!store) return { score: 6, src: { id: "SLT-0", title: "Delivery slots (FAQ)", url: "/faq" }, text: "Delivery slots depend on the store. The customer has not set a location yet. Each day has five two-hour slots (8-10 AM, 10 AM-12 PM, 12-2 PM, 2-4 PM, 4-6 PM); the exact ones open depend on the store, so ask them to set their location." };
   const d = await getSlotDays(store.id);
   const lines = d.days.map((day) => `${day.word}: ${day.slots.map((s) => `${s.label} ${s.status === "OPEN" ? `open (${s.placesLeft} places left)` : s.status === "FULL" ? "full" : "closed"}`).join("; ")}`);
-  return { score: 6, src: { id: `SLT-${store.id}`, title: `Delivery slots at ${store.name}`, url: "/checkout" }, text: `Delivery slots at ${store.name}. Today's slots close shortly before they start; tomorrow's stay open until full.\n${lines.join("\n")}` };
+  return { score: 6, src: { id: `SLT-${store.id}`, title: `Live slot availability at ${store.name}`, url: "/checkout" }, text: `Delivery slots at ${store.name}. Today's slots close shortly before they start; tomorrow's stay open until full.\n${lines.join("\n")}` };
 }
 
 /** Recipe ideas for matching products that are available now (the same ideas shown on the product page). */
@@ -103,12 +118,12 @@ async function recipeHits(store: StoreCtx | null, query: string, limit: number):
       const cut = p.cuts.find((c) => c.available) ?? p.cuts[0];
       if (!cut) return [];
       const rs = handWrittenRecipes(p.slug, p.category, cut.cut, p.name);
-      return [{ score: score + 1, src: { id: `RCP-${p.id}`, title: `${p.name} recipe ideas`, url: `/products/${p.slug}` }, text: `Recipe ideas for ${p.name} (${cutLabel(p.category, cut.cut)}), in stock today: ${rs.map((r) => `${r.title}, ${r.minutes} min. Ingredients: ${r.ingredients.join(", ")}. Steps: ${r.steps.join(" ")}`).join(" || ")}` }];
+      return [{ score: score + 1, src: { id: `RCP-${p.id}`, title: `${p.name} recipe ideas`, url: `/products/${p.slug}#recipes` }, text: `Recipe ideas for ${p.name} (${cutLabel(p.category, cut.cut)}), in stock today: ${rs.map((r) => `${r.title}, ${r.minutes} min. Ingredients: ${r.ingredients.join(", ")}. Steps: ${r.steps.join(" ")}`).join(" || ")}` }];
     });
 }
 
 /** Search FreshCatch's own content: FAQ, privacy and accessibility pages, the live catalogue with today's stock, delivery slots and recipe ideas. */
-export async function searchKb(store: StoreCtx | null, args: { query: string; source?: "faq" | "catalogue" | "policy" | "slots" | "recipes" | "all"; limit?: number }): Promise<ToolOutcome> {
+export async function searchKb(store: StoreCtx | null, args: { query: string; source?: "faq" | "catalogue" | "policy" | "slots" | "recipes" | "all"; limit?: number; /** Drop weak matches (a word only found in a description scores 1; a name scores 4, a category 2). */ minScore?: number }): Promise<ToolOutcome> {
   const limit = Math.min(8, Math.max(1, args.limit ?? 5));
   const source = args.source ?? "all";
   const query = String(args.query ?? "").slice(0, 200);
@@ -120,7 +135,14 @@ export async function searchKb(store: StoreCtx | null, args: { query: string; so
     source === "recipes" || (all && RECIPE_WORDS.test(query)) ? recipeHits(store, query, 2) : [],
   ]);
   const pol = all || source === "policy" ? searchPolicies(query, 2) : [];
-  const hits = [...slots, ...rcp, ...prd, ...pol, ...faq].sort((a, b) => b.score - a.score).slice(0, limit + slots.length + rcp.length);
+  // Slot questions are answered from the FAQ (which slots exist) and the live slot data (places left), each cited on its own.
+  const slotHits: Hit[] = [...slots];
+  if (slots.length) {
+    const row = await prisma.faqItem.findFirst({ where: { question: "Which delivery slots are available?", published: true } });
+    if (row) slotHits.unshift({ score: 7, src: { id: `FAQ-${row.id}`, title: row.question, url: `/faq#faq-q-${row.id}` }, text: `${row.question}\n${row.answer}` });
+  }
+  const min = args.minScore ?? 1;
+  const hits = [...slotHits, ...rcp, ...prd, ...pol, ...faq].filter((h) => h.score >= min).sort((a, b) => b.score - a.score).slice(0, limit + slotHits.length + rcp.length);
   if (hits.length === 0) return { text: "No matching FAQ, policy, product, slot or recipe was found.", sources: [] };
   return { text: hits.map((h) => `[${h.src.id}] ${h.text}`).join("\n\n"), sources: hits.map((h) => h.src) };
 }

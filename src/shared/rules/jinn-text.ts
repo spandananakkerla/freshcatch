@@ -56,6 +56,12 @@ type T = {
   orderNone: (orderId: number | undefined) => string;
   order: (title: string, status: string, slot: string, id: string) => string;
   stockTail: string;
+  catIntro: (body: string) => string;
+  catOpen: string;
+  liveSlots: (store: string) => string;
+  recipeIntro: string;
+  recipeOpen: string;
+  noProduct: string;
   stockNoLocation: string;
   alsoLike: string;
   chatOpener: string;
@@ -73,8 +79,14 @@ const TEXT: Record<Lang, T> = {
     complaintSorry: "I'm sorry to hear that.",
     complaint: (o, t, u) => `I'm really sorry about that, and thank you for telling us. I've noted it${o ? ` for order #${o}` : ""} and passed it to our support team, who will review it and contact you [TKT-${t}].${u ? " If you are unwell, please speak to a doctor. I can't give medical advice." : ""} Is there anything else I can add to help them?`,
     orderNone: (o) => o ? `I couldn't find order #${o} on your account. Please check the number, or look at your orders page.` : "I couldn't find any orders on your account yet. Once you place one, I can track it for you.",
-    order: (title, status, slot, id) => `${title} is ${status.toLowerCase()} [${id}]. Its delivery slot is ${slot} [${id}]. You can see every step on the order page. Is there anything else you need for this order?`,
+    order: (title, status, slot, id) => `${title} is ${status.toLowerCase()}, with delivery in the ${slot} slot. Every step is on the order page [${id}]. Is there anything else you need for this order?`,
     stockTail: "You can pick a cut and weight on each product page.",
+    catIntro: (b) => `Here is what we have: ${b}.`,
+    catOpen: "Open the sources below to see them all on the products page.",
+    liveSlots: (s) => `Right now${s ? ` at ${s}` : ""}:`,
+    recipeIntro: "Here are some recipe ideas, made with products that are in stock today:",
+    recipeOpen: "Open a source below to go straight to the recipes, with the steps and ingredients, on that product's page.",
+    noProduct: "I'm sorry, I couldn't find that among FreshCatch's products. We sell fresh fish, prawns, chicken and mutton. You can browse them all on the products page, or tell me which one you are looking for.",
     stockNoLocation: " Set your location first so I can show today's stock.",
     alsoLike: "You may also like:",
     chatOpener: "",
@@ -90,8 +102,14 @@ const TEXT: Record<Lang, T> = {
     complaintSorry: "Yeh sunkar mujhe bahut afsos hai.",
     complaint: (o, t, u) => `Mujhe iske liye sach mein bahut afsos hai, aur humein batane ke liye shukriya. Maine ise${o ? ` order #${o} ke liye` : ""} note kar liya hai aur support team ko bhej diya hai, woh ise dekhkar aapse sampark karenge [TKT-${t}].${u ? " Agar aapki tabiyat theek nahi hai, to kripya doctor se milein. Main medical salah nahi de sakta." : ""} Kya main unki madad ke liye kuch aur jod sakta hoon?`,
     orderNone: (o) => o ? `Mujhe aapke account par order #${o} nahi mila. Kripya number check kijiye, ya orders page dekhiye.` : "Aapke account par abhi koi order nahi mila. Order karne ke baad main use track kar dunga.",
-    order: (title, status, slot, id) => `${title} ka status: ${status} [${id}]. Delivery slot: ${slot} [${id}]. Har step order page par dekh sakte hain. Is order ke liye aur kuch chahiye?`,
+    order: (title, status, slot, id) => `${title} ka status: ${status}, delivery ${slot} slot mein. Har step order page par dekh sakte hain [${id}]. Is order ke liye aur kuch chahiye?`,
     stockTail: "Har product page par aap cut aur weight chun sakte hain.",
+    catIntro: (b) => `Humare paas yeh hai: ${b}.`,
+    catOpen: "Neeche diye source par products page par sab dekh sakte hain.",
+    liveSlots: (s) => `Abhi${s ? ` ${s} mein` : ""}:`,
+    recipeIntro: "Aaj stock mein jo products hain unse bani kuch recipe ideas:",
+    recipeOpen: "Neeche ke source par click karke us product ke page par recipes, ingredients aur steps dekhiye.",
+    noProduct: "Maaf kijiye, mujhe yeh FreshCatch ke products mein nahi mila. Hum fresh machhli, jhinga, chicken aur mutton bechte hain. Products page par sab dekh sakte hain, ya bataiye aap kya dhoondh rahe hain.",
     stockNoLocation: " Pehle apni location set kijiye taaki main aaj ka stock dikha sakoon.",
     alsoLike: "Yeh bhi dekhiye:",
     chatOpener: "",
@@ -107,8 +125,14 @@ const TEXT: Record<Lang, T> = {
     complaintSorry: "यह सुनकर मुझे बहुत खेद है।",
     complaint: (o, t, u) => `इसके लिए मुझे सचमुच बहुत खेद है, और हमें बताने के लिए धन्यवाद। मैंने इसे${o ? ` ऑर्डर #${o} के लिए` : ""} दर्ज कर लिया है और सपोर्ट टीम को भेज दिया है, वे इसे देखकर आपसे संपर्क करेंगे [TKT-${t}]।${u ? " अगर आपकी तबीयत ठीक नहीं है, तो कृपया डॉक्टर से मिलें। मैं चिकित्सा सलाह नहीं दे सकता।" : ""} क्या मैं उनकी मदद के लिए कुछ और जोड़ सकता हूँ?`,
     orderNone: (o) => o ? `मुझे आपके खाते में ऑर्डर #${o} नहीं मिला। कृपया नंबर जाँचें, या ऑर्डर पेज देखें।` : "आपके खाते में अभी कोई ऑर्डर नहीं मिला। ऑर्डर करने के बाद मैं उसे ट्रैक कर दूँगा।",
-    order: (title, status, slot, id) => `${title} की स्थिति: ${status} [${id}]। डिलीवरी स्लॉट: ${slot} [${id}]। हर चरण आप ऑर्डर पेज पर देख सकते हैं। क्या इस ऑर्डर के लिए और कुछ चाहिए?`,
+    order: (title, status, slot, id) => `${title} की स्थिति: ${status}, डिलीवरी ${slot} स्लॉट में। हर चरण ऑर्डर पेज पर देखें [${id}]। क्या इस ऑर्डर के लिए और कुछ चाहिए?`,
     stockTail: "हर प्रोडक्ट पेज पर आप कट और वज़न चुन सकते हैं।",
+    catIntro: (b) => `हमारे पास यह है: ${b}।`,
+    catOpen: "नीचे दिए स्रोत पर प्रोडक्ट पेज पर सब देखें।",
+    liveSlots: (s) => `अभी${s ? ` ${s} में` : ""}:`,
+    recipeIntro: "आज स्टॉक में मौजूद प्रोडक्ट से बनी कुछ रेसिपी:",
+    recipeOpen: "नीचे के स्रोत पर क्लिक करके उस प्रोडक्ट के पेज पर रेसिपी, सामग्री और विधि देखें।",
+    noProduct: "क्षमा करें, यह मुझे FreshCatch के प्रोडक्ट में नहीं मिला। हम ताज़ी मछली, झींगा, चिकन और मटन बेचते हैं। आप प्रोडक्ट पेज पर सब देख सकते हैं, या बताइए आप क्या ढूँढ रहे हैं।",
     stockNoLocation: " पहले अपनी लोकेशन सेट करें ताकि मैं आज का स्टॉक दिखा सकूँ।",
     alsoLike: "यह भी देखें:",
     chatOpener: "",

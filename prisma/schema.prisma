@@ -636,3 +636,27 @@ model RecipeCache {
 
   productCut ProductCut @relation(fields: [productCutId], references: [id], onDelete: Cascade)
 }
+
+// One row per chat turn: what was asked, how Jinn answered and what it checked (D-117). Read-only for admins.
+model ChatTrace {
+  id           Int      @id @default(autoincrement())
+  createdAt    DateTime @default(now())
+  sessionId    Int?
+  userId       Int?
+  mode         String // "ai" or "basic"
+  lang         String // "en", "hi" or "hinglish"
+  intent       String
+  verdict      String // "ok", "escalate" (reply replaced by a ticket) or "refuse" (reply replaced by a decline)
+  question     String
+  reply        String
+  tools        Json? // [{ name, ms, sources: ["FAQ-1"] }]
+  sources      Json? // ids cited in the reply
+  ticketId     Int?
+  model        String?
+  inputTokens  Int?
+  outputTokens Int?
+  latencyMs    Int
+
+  @@index([createdAt])
+  @@index([verdict])
+}

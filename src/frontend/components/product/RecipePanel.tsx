@@ -13,6 +13,12 @@ export default function RecipePanel({ cutId, cutName, initial, aiEnabled }: { cu
   const [fetched, setFetched] = useState<Record<number, CutRecipes>>({});
   const [loading, setLoading] = useState(false);
   const current = fetched[cutId] ?? initial;
+  const [openAll, setOpenAll] = useState(false);
+
+  // A link such as /products/broiler-chicken#recipes (from Jinn) opens the recipes and scrolls to them.
+  useEffect(() => {
+    if (window.location.hash === "#recipes") { setOpenAll(true); document.getElementById("recipes")?.scrollIntoView({ block: "start" }); }
+  }, []);
 
   useEffect(() => {
     if (!aiEnabled || initial.ai || fetched[cutId]) return;
@@ -27,12 +33,12 @@ export default function RecipePanel({ cutId, cutName, initial, aiEnabled }: { cu
   }, [cutId, aiEnabled, initial.ai, fetched]);
 
   return (
-    <section className="sec recipes" aria-labelledby="rcp-h">
+    <section id="recipes" className="sec recipes" aria-labelledby="rcp-h" style={{ scrollMarginTop: 90 }}>
       <h2 id="rcp-h" style={{ fontSize: 24 }}>Recipe ideas for {cutName.toLowerCase()}</h2>
       <p className="hint" aria-live="polite">{loading ? <FishBusy label="Asking for recipe ideas..." /> : current.ai ? "AI-suggested recipes for this cut" : "Two ideas for this cut"}</p>
       <div className="faqs">
         {current.recipes.map((r) => (
-          <details key={r.title} className="card">
+          <details key={r.title} className="card" open={openAll || undefined}>
             <summary>{r.title} <span className="muted" style={{ fontWeight: 400 }}>· {r.minutes} min</span></summary>
             <div style={{ padding: "0 20px 18px" }}>
               <h3 style={{ fontSize: 16, margin: "6px 0" }}>You will need</h3>

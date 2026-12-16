@@ -32,12 +32,17 @@ export async function answerWithoutAI(user: Who | null, store: StoreCtx | null, 
       const id = r.sources[0].id;
       const status = /Status: ([^.(]+)/.exec(r.text)?.[1]?.trim() ?? "in progress";
       const slot = /Slot: ([^.]+)\./.exec(r.text)?.[1] ?? "";
-      return { reply: t.order(r.sources[0].title, status, slot, id), sources: r.sources };
+      return { reply: t.order(r.sources[0].title, status, slot, id), sources: r.sources.slice(0, 1) };
     }
 
     case "stock": {
-      const r = await searchKb(store, { query: message, source: "catalogue", limit: 3 });
-      if (r.sources.length === 0) return notSure(user, message, lang);
+      const r = await searchKb(store, { query: message, source: "catalogue", limit: 3, minScore: 2 });
+      if (r.sources.length === 0) return { reply: t.noProduct, sources: [] }; // not something we sell: say so kindly, no ticket needed
+      const cat = r.sources.find((x) => x.id.startsWith("CAT-"));
+      if (cat) {
+        const body = r.text.split("\n\n").find((b) => b.startsWith(`[${cat.id}]`))!.replace(/^\[[A-Z-]+\] /, "").replace(/ The product list page.*$/, "").replace(/\.$/, "");
+        return { reply: `${t.catIntro(body)} [${cat.id}]\n${t.catOpen}`, sources: [cat] };
+      }
       const lines = r.text.split("\n\n").slice(0, 3).map((x) => x.replace(/^\[(PRD-\d+)\] ([^:]+): ([^.]+)\. Prices per kg: ([^.]*)\..*$/s, (_m, id, name, stock, prices) => `${name}: ${stock}, ${prices} [${id}]`));
       return { reply: `${lines.join("\n")}
 ${t.stockTail}${store ? "" : t.stockNoLocation}`, sources: r.sources };
@@ -50,13 +55,29 @@ ${t.stockTail}${store ? "" : t.stockNoLocation}`, sources: r.sources };
       const r = await searchKb(store, { query: message, source, limit: 2 });
       if (r.sources.length === 0) return notSure(user, message, lang);
       const id = r.sources[0].id;
-      const body = r.text.split("\n\n")[0].replace(/^\[[A-Z]+-\d+\] /, "");
-      return { reply: `${body} [${id}]${u.intent === "recipe" ? "\nOpen the product page for the full steps." : ""}`, sources: r.sources.slice(0, 1) };
+      const blocks = r.text.split("\n\n").map((b) => b.replace(/^\[[A-Z]+-\d+\] /, ""));
+      if (u.intent === "slots") {
+        const faq = r.sources.find((x) => x.id.startsWith("FAQ-"));
+        const live = r.sources.find((x) => x.id.startsWith("SLT-"));
+        const faqText = faq ? blocks[r.sources.indexOf(faq)].replace(/^[^\n]*\n/, "") : "";
+        const liveText = live ? blocks[r.sources.indexOf(live)].replace(/^[^\n]*\n/, "") : "";
+        return { reply: `${faq ? `${faqText} [${faq.id}]` : ""}${live ? `\n${t.liveSlots(store?.name ?? "")}\n${liveText} [${live.id}]` : ""}`.trim(), sources: r.sources.filter((x) => x === faq || x === live) };
+      }
+      if (u.intent === "recipe") {
+        const picks = r.sources.slice(0, 2).map((s, i) => {
+          const titles = [...blocks[i].matchAll(/(?:^Recipe ideas for [^:]*: |\|\| )([^,|]+), (\d+) min\./g)].map((m) => `${m[1]} (${m[2]} min)`);
+          return { s, titles };
+        });
+        const lines = picks.map((p) => `• ${p.s.title.replace(/ recipe ideas$/, "")}: ${p.titles.join(" or ")} [${p.s.id}]`);
+        return { reply: `${t.recipeIntro}\n${lines.join("\n")}\n${t.recipeOpen}`, sources: picks.map((p) => p.s) };
+      }
+      const body = blocks[0];
+      return { reply: `${body} [${id}]`, sources: r.sources.slice(0, 1) };
     }
 
     case "faq": {
       // Slots, the FAQ, and the privacy and accessibility pages are all searched.
-      const r = await searchKb(store, { query: message, source: /\b(slot|slots|time|timing|timings|window)\b/i.test(message) ? "slots" : "all", limit: 2 });
+      const r = await searchKb(store, { query: message, source: "faq", limit: 2 });
       const hits = r.sources.filter((x) => !x.id.startsWith("PRD-"));
       if (hits.length === 0) return notSure(user, message, lang);
       const blocks = r.text.split("\n\n").filter((b) => hits.some((h) => b.startsWith(`[${h.id}]`)));

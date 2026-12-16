@@ -60,7 +60,9 @@ export interface DashboardData {
 
 // Slots and settings (D-108)
 export interface AdminSlotSetting { id: number; start: string; end: string; label: string; cutoffMinutes: number; capacity: number | null }
+export interface JinnSettings { enabled: boolean; guestAccess: boolean; perMin: number; perDay: number; rateMode: "demo" | "live" }
 export interface AdminSettings {
+  jinn: JinnSettings;
   global: { slotCapacity: number | null; cleaningFeePaise: number; gstItemsPercent: number; gstFeesPercent: number };
   store: { id: number; name: string; slotCapacity: number | null; deliveryFeePaise: number; minOrderPaise: number; serviceRadiusKm: number; gstin: string | null };
   slots: AdminSlotSetting[];

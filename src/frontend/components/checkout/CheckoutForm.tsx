@@ -1,6 +1,6 @@
 "use client";
 
-import FishBusy from "@/frontend/components/ui/FishBusy";
+import BusyOverlay from "@/frontend/components/ui/BusyOverlay";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -322,7 +322,8 @@ export default function CheckoutForm(p: Props) {
         </dl>
         {p.gstPaise > 0 && <p className="hint" style={{ marginTop: 6 }}>Total includes GST of {formatRupees(p.gstPaise)}.</p>}
         <p className="hint" style={{ margin: "8px 0 14px" }}>Your price is fixed now. If we pack a little over, you are not charged more.</p>
-        <button type="submit" className="btn cta wide" disabled={busy}>{busy ? <FishBusy label={stage} /> : placeLabel}</button>
+        <button type="submit" className="btn cta wide" disabled={busy}>{placeLabel}</button>
+        {busy && <BusyOverlay label={stage} hint="Please do not close or refresh this page." />}
         <p style={{ marginTop: 12 }}><Link href="/cart" className="lk">Back to cart</Link></p>
       </aside>
     </form>

@@ -58,7 +58,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
         <main id="main">{children}</main>
         <SiteFooter siteName={SITE_NAME} showDemoNote={TRACKING_MODE === "demo"} />
-        {chat.enabled && <ChatWidget needsLogin={chat.needsLogin} firstName={user?.name.trim().split(/\s+/)[0] ?? null} />}
+        {chat.enabled && !chat.needsLogin && <ChatWidget needsLogin={chat.needsLogin} firstName={user?.name.trim().split(/\s+/)[0] ?? null} />}
       </body>
     </html>
   );

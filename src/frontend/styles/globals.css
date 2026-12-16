@@ -226,3 +226,21 @@ table.t caption{text-align:left;padding:14px 14px 4px;font-weight:700;font-size:
 .chatform input{flex:1;min-width:0}
 @media (max-width:520px){.chatwin{right:8px;bottom:70px}}
 @media print{.chatbtn,.chatwin{display:none!important}}
+
+/* Jinn source references: numbered links in the text and a Sources list under the answer (D-118). */
+.srcref{color:var(--brand);font-weight:700;text-decoration:underline;text-underline-offset:2px;padding:0 1px}
+.srcref:hover,.srcref:focus-visible{background:var(--soft)}
+.srclist{display:block;margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:13px}
+.srchead{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.srclist ol{margin:0;padding-left:20px;list-style:decimal}
+.srclink{color:var(--brand);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+
+/* Full-screen busy card: dims the page and blocks clicks while an order is placed (D-118). */
+.busyov{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(15,25,20,.55);cursor:progress}
+.busyov-card{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:28px 34px;box-shadow:0 18px 50px rgba(0,0,0,.35);text-align:center;max-width:min(92vw,420px)}
+.busyov-card .fb-text{font-size:18px;font-weight:600}
+.busyov-hint{margin:10px 0 0;color:var(--muted);font-size:14px}
+
+/* A checkbox with its words beside it, in the admin forms (D-119). */
+.chkrow label{display:flex;align-items:center;gap:12px;font-weight:600}
+.chkrow input[type=checkbox]{width:22px;height:22px;min-height:0;padding:0;flex:none;accent-color:var(--brand)}

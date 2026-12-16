@@ -1,6 +1,6 @@
 import { TRACKING_MODE } from "@/backend/config";
 import { prisma } from "@/backend/db/client";
-import { aiJinnEnabled, answerWithAI, type Turn } from "@/backend/services/jinn/ai";
+import { aiJinnEnabled, answerWithAI, type AiUsage, type Turn } from "@/backend/services/jinn/ai";
 import { answerWithoutAI, type Answer, type Who } from "@/backend/services/jinn/fallback";
 import { createTicket, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
 import { rateLimit } from "@/backend/security/rate-limit";
@@ -22,7 +22,10 @@ const settings = ttlCache(15_000, async () => {
   return Object.fromEntries(rows.map((r) => [r.key, r.value])) as Record<string, unknown>;
 });
 
-export interface ChatInput { user: Who | null; store: StoreCtx | null; sessionId?: number; message: string; ip: string }
+/** Makes a saved chat setting take effect at once instead of after the short cache. */
+export const forgetChatSettings = () => settings.clear();
+
+export interface ChatInput { user: Who | null; store: StoreCtx | null; sessionId?: number; message: string; ip: string; /** Only the evaluation runner sets this (server-side code); the API never does. */ skipRateLimit?: boolean }
 export interface ChatOutput { sessionId: number | null; reply: string; sources: SourceItem[]; mode: "ai" | "basic" }
 
 /** Whether the chat button should be shown at all, and to whom. */
@@ -41,7 +44,7 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
   const perMin = Number(demo ? s.chat_demo_rate_per_min : s.chat_rate_per_min) || 10;
   const perDay = Number(demo ? s.chat_demo_rate_per_day : s.chat_rate_per_day) || 100;
   const who = input.user ? `u${input.user.id}` : `ip${input.ip}`;
-  if (!rateLimit(`chat-min:${who}`, perMin, 60_000) || !rateLimit(`chat-day:${who}`, perDay, 86_400_000)) throw new ChatError("You're sending messages very quickly. Please wait a little and try again.", 429);
+  if (!input.skipRateLimit && (!rateLimit(`chat-min:${who}`, perMin, 60_000) || !rateLimit(`chat-day:${who}`, perDay, 86_400_000))) throw new ChatError("You're sending messages very quickly. Please wait a little and try again.", 429);
 
   const message = sanitiseMessage(input.message);
   if (!message) throw new ChatError("Please type a message.", 400);
@@ -60,17 +63,21 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
   const lang = detectLang(message);
   let answer: Answer = { reply: refusalReply(lang), sources: [] };
   let mode: "ai" | "basic" = "basic";
+  const started = Date.now();
   const intent = understand(message).intent;
+  let usage: AiUsage | null = null;
   if (intent !== "injection" && intent !== "offtopic") {
     const ai = aiJinnEnabled() ? await answerWithAI(input.user, input.store, history, message) : null;
-    if (ai) { answer = ai; mode = "ai"; }
+    if (ai) { answer = ai; mode = "ai"; usage = ai.usage; }
     else answer = await answerWithoutAI(input.user, input.store, message);
   }
 
   // The checks every reply passes, whichever engine wrote it.
   const valid = new Set(answer.sources.map((x) => x.id));
+  let outcome: "ok" | "escalate" | "refuse" = "ok";
   const verdict = validateReply(answer.reply, valid, { toolsReturnedSources: answer.sources.length > 0 });
   if (!verdict.ok) {
+    outcome = verdict.reason;
     if (verdict.reason === "refuse") answer = { reply: refusalReply(lang), sources: [] };
     else if (input.user) {
       const t = await createTicket(input.user.id, { category: "UNANSWERED_QUESTION", priority: "NORMAL", summary: message.slice(0, 140), details: message }, mode === "ai" ? "AGENT" : "AGENT_FALLBACK");
@@ -85,5 +92,12 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
   if (sessionId) {
     await prisma.chatMessage.createMany({ data: [{ sessionId, role: "USER", text: message }, { sessionId, role: "ASSISTANT", text: reply, citations: sources as never }] });
   }
+  // The trace of this turn, for the admin Jinn traces page. It never stops a reply from being sent.
+  await prisma.chatTrace.create({ data: {
+    sessionId, userId: input.user?.id ?? null, mode, lang, intent, verdict: outcome,
+    question: message, reply, tools: (usage?.tools ?? []) as never, sources: [...cited] as never,
+    ticketId: answer.ticketId ?? null, model: usage?.model ?? null, inputTokens: usage?.inputTokens ?? null, outputTokens: usage?.outputTokens ?? null,
+    latencyMs: Date.now() - started,
+  } }).catch((e) => console.error(JSON.stringify({ level: "warn", msg: "chat trace not saved", err: e instanceof Error ? e.name : "error" })));
   return { sessionId, reply, sources, mode };
 }
