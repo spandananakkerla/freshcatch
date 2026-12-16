@@ -16,6 +16,17 @@ function hostOf(url) {
 }
 
 if (target === "production") {
+  // Our own APP_* variables win over the ones the Neon connection manages and Vercel locks (D-121). Both must be set together,
+  // so migrations can never run against one database while the app uses another.
+  if (env.APP_DATABASE_URL || env.APP_DIRECT_DATABASE_URL) {
+    if (!env.APP_DATABASE_URL || !env.APP_DIRECT_DATABASE_URL) {
+      console.error("vercel-build: set both APP_DATABASE_URL (pooled) and APP_DIRECT_DATABASE_URL (direct), or neither. Stopping.");
+      process.exit(1);
+    }
+    env.DATABASE_URL = env.APP_DATABASE_URL;
+    env.DIRECT_DATABASE_URL = env.APP_DIRECT_DATABASE_URL;
+    delete env.DATABASE_URL_UNPOOLED;
+  }
   // Prefer Neon's non-pooled URL for migrations when the integration provides one (scoped to this environment by Vercel).
   if (!env.DIRECT_DATABASE_URL && env.DATABASE_URL_UNPOOLED) env.DIRECT_DATABASE_URL = env.DATABASE_URL_UNPOOLED;
   const url = env.DIRECT_DATABASE_URL ?? env.DATABASE_URL;

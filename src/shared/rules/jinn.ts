@@ -26,8 +26,9 @@ const HUMAN = /\b(human|agent|person|someone|representative|support team|talk to
 // Words that show a message is about FreshCatch at all. Without any of them (and no other intent) it is off topic.
 const DOMAIN = /\b(privacy|data|cookies?|accessib\w*|recipes?|slots?|order|orders|deliver\w*|slot|stock|price|pay\w*|refund|account|login|log in|sign ?up|password|website|site|app|page|cart|checkout|product|fish|chicken|mutton|prawn\w*|meat|cut|weight|kg|gram|fresh\w*|store|location|address|invoice|review|rating|support|ticket|help|freshcatch|jinn|cancel\w*|available|menu|offer|discount|coupon)\b/i;
 const SLOTS = /\b(slots?|time ?slots?|delivery (time|timing|window)s?|what time|which time|timings?)\b/i;
-const RECIPE = /\b(recipes?|what (can|should) i (cook|make)|cook\w*|dish|dishes|biryani|tikka|ideas?)\b/i;
+const RECIPE = /\b((?!receipts?\b)rec[a-z]{1,3}p[a-z]{1,3}s?|what (can|should) i (cook|make)|cook\w*|dish|dishes|biryani|tikka|ideas?)\b/i;
 const POLICY = /\b(privacy|personal data|my data|data (do|you)|collect\w*|cookies?|accessib\w*|screen ?reader|wcag|contrast|keyboard)\b/i;
+const CHANGE_Q = /\b(change|reschedule|re-schedule|move|shift|different|another|modify|edit|update)\b[^.?!]*\b(slot|time|timing|delivery time|delivery slot)\b/i;
 const POLICY_Q = /\b(can i|could i|how (do|can|long)|until when|till when|policy|allowed|possible|what happens)\b[^.?!]*\b(cancel\w*|refund\w*|change|return)\b/i;
 const GREETING = /^\s*(hi|hello|hey|namaste|good (morning|afternoon|evening)|hola)\b[\s!.?,]*$/i;
 const THANKS = /^\s*(thanks|thank you|thx|ok thanks|great thanks|cheers)\b[\s!.?,]*$/i;
@@ -48,7 +49,7 @@ export function understand(message: string): Understood {
   const orderId = idMatch ? Number(idMatch[1]) : undefined;
   if (FOOD_SAFETY.test(m)) return { intent: "complaint", orderId, priority: "HIGH" };
   if (COMPLAINT.test(m) && (ORDER.test(m) || /\b(fish|chicken|mutton|prawn|meat|pack|delivery|order|item)\b/i.test(m))) return { intent: "complaint", orderId, priority: "NORMAL" };
-  if (POLICY_Q.test(m) && !/#\s?\d+/.test(m)) return { intent: "faq", priority: "LOW" };
+  if ((POLICY_Q.test(m) || CHANGE_Q.test(m)) && !/#\s?\d+/.test(m)) return { intent: "faq", priority: "LOW" };
   if (HUMAN.test(m)) return { intent: "human", orderId, priority: "NORMAL" };
   if (POLICY.test(m)) return { intent: "policy", priority: "LOW" };
   if (SLOTS.test(m) && !/\b(my order|#\s?\d+)\b/i.test(m)) return { intent: "slots", priority: "LOW" };
@@ -66,7 +67,7 @@ export function understand(message: string): Understood {
 
 /** Source ids in square brackets, such as [FAQ-12], [PRD-7], [ORD-1042], [TKT-3]. */
 export function extractCitations(reply: string): string[] {
-  return [...new Set([...reply.matchAll(/\[((?:FAQ|PRD|ORD|TKT|POL|SLT|RCP)-\d+)\]/g)].map((m) => m[1]))];
+  return [...new Set([...reply.matchAll(/\[((?:FAQ|PRD|ORD|TKT|POL|SLT|RCP)-\d+|CAT-[A-Z]+)\]/g)].map((m) => m[1]))];
 }
 
 // ---------- What a reply may never do ----------

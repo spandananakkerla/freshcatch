@@ -62,15 +62,19 @@ const TOOLS: Anthropic.Tool[] = [
   },
 ];
 
+export interface ToolTrace { name: string; ms: number; sources: string[] }
+export interface AiUsage { model: string; inputTokens: number; outputTokens: number; tools: ToolTrace[] }
+
 export interface Turn { role: "user" | "assistant"; text: string }
 
 /** Returns null when the AI could not answer (no answer, an error or a refusal): the caller then uses the fallback. */
-export async function answerWithAI(user: Who | null, store: StoreCtx | null, history: Turn[], message: string): Promise<(Answer & { sourceIds: Set<string> }) | null> {
+export async function answerWithAI(user: Who | null, store: StoreCtx | null, history: Turn[], message: string): Promise<(Answer & { sourceIds: Set<string>; usage: AiUsage }) | null> {
   try {
     const client = new Anthropic({ timeout: 25_000, maxRetries: 1 });
     const messages: Anthropic.MessageParam[] = [...history.map((h) => ({ role: h.role, content: h.text })), { role: "user", content: message }];
     const sources = new Map<string, SourceItem>();
     let ticketId: number | undefined;
+    const usage: AiUsage = { model: MODEL, inputTokens: 0, outputTokens: 0, tools: [] };
     const who = user ? `The signed-in customer is ${user.name}.` : "The visitor is not logged in: you cannot look up orders or create tickets; ask them to log in for that.";
     const where = store ? `Their chosen store is ${store.name}.` : "They have not chosen a store yet, so stock is unknown.";
 
@@ -83,9 +87,11 @@ export async function answerWithAI(user: Who | null, store: StoreCtx | null, his
         messages,
         output_config: { effort: "low" },
       });
+      usage.inputTokens += res.usage?.input_tokens ?? 0;
+      usage.outputTokens += res.usage?.output_tokens ?? 0;
       if (res.stop_reason === "refusal") return null;
       const text = res.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
-      if (res.stop_reason !== "tool_use") return text ? { reply: text, sources: [...sources.values()], ticketId, sourceIds: new Set(sources.keys()) } : null;
+      if (res.stop_reason !== "tool_use") return text ? { reply: text, sources: [...sources.values()], ticketId, sourceIds: new Set(sources.keys()), usage } : null;
 
       messages.push({ role: "assistant", content: res.content });
       const results: Anthropic.ToolResultBlockParam[] = [];
@@ -93,6 +99,7 @@ export async function answerWithAI(user: Who | null, store: StoreCtx | null, his
         if (block.type !== "tool_use") continue;
         const input = (block.input ?? {}) as Record<string, unknown>;
         let out: { text: string; sources: SourceItem[] };
+        const t0 = Date.now();
         try {
           if (block.name === "search_website_kb") out = await searchKb(store, input as never);
           else if (block.name === "get_user_orders" && user) out = await getUserOrders(user.id, input as never); // the user id is ours, never the model's
@@ -101,6 +108,7 @@ export async function answerWithAI(user: Who | null, store: StoreCtx | null, his
         } catch {
           out = { text: "That lookup failed. Tell the customer you could not check it right now and offer a support ticket.", sources: [] };
         }
+        usage.tools.push({ name: block.name, ms: Date.now() - t0, sources: out.sources.map((s) => s.id) });
         for (const s of out.sources) sources.set(s.id, s);
         results.push({ type: "tool_result", tool_use_id: block.id, content: out.text });
       }

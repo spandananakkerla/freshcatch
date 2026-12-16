@@ -10,14 +10,35 @@ interface Msg { from: "me" | "jinn"; text: string; sources?: Source[] }
 
 const SUGGESTIONS = ["Is mutton in stock?", "What delivery slots are available?", "Where is my order?", "Suggest a chicken recipe", "I need help with an order"];
 
-/** The text with [FAQ-12]-style references turned into small links to what they refer to. References not backed by a source are dropped. */
-function withChips(text: string, sources: Source[] = []) {
-  return text.split(/(\[(?:FAQ|PRD|ORD|TKT|POL|SLT|RCP)-\d+\])/g).map((part, i) => {
-    const m = /^\[((?:FAQ|PRD|ORD|TKT|POL|SLT|RCP)-\d+)\]$/.exec(part);
+const REF = /(\[(?:(?:FAQ|PRD|ORD|TKT|POL|SLT|RCP)-\d+|CAT-[A-Z]+)\])/g;
+
+/** The reply with each [FAQ-12]-style reference turned into a numbered link [1], [2]... References not backed by a source are dropped. */
+function withRefs(text: string, sources: Source[] = []) {
+  const order: Source[] = [];
+  const body = text.split(REF).map((part, i) => {
+    const m = /^\[((?:FAQ|PRD|ORD|TKT|POL|SLT|RCP)-\d+|CAT-[A-Z]+)\]$/.exec(part);
     if (!m) return part;
     const s = sources.find((x) => x.id === m[1]);
-    return s ? <Link key={i} href={s.url} className="srcchip">{s.title}</Link> : null;
+    if (!s) return null;
+    if (!order.includes(s)) order.push(s);
+    const n = order.indexOf(s) + 1;
+    return <sup key={i}><Link href={s.url} className="srcref" aria-label={`Source ${n}: ${s.title}`}>[{n}]</Link></sup>;
   });
+  return { body, order };
+}
+
+function JinnText({ text, sources }: { text: string; sources?: Source[] }) {
+  const { body, order } = withRefs(text, sources);
+  return (
+    <>
+      <span style={{ whiteSpace: "pre-wrap" }}>{body}</span>
+      {order.length > 0 && (
+        <span className="srclist"><span className="srchead">Sources</span>
+          <ol>{order.map((s, i) => <li key={s.id} value={i + 1}><Link href={s.url} className="srclink">{s.title}<span aria-hidden="true"> ↗</span></Link></li>)}</ol>
+        </span>
+      )}
+    </>
+  );
 }
 
 /** The chat button and window for Jinn, the support assistant (D-104). Logged-in customers only unless guest chat is on. */
@@ -74,7 +95,7 @@ export default function ChatWidget({ needsLogin, firstName }: { needsLogin: bool
                     <ul className="chatsug" aria-label="Suggested questions">{SUGGESTIONS.map((s) => <li key={s}><button type="button" className="chip" onClick={() => void send(s)}>{s}</button></li>)}</ul>
                   </>
                 )}
-                {msgs.map((m, i) => <p key={i} className={m.from === "me" ? "mmsg" : "jmsg"}>{m.from === "jinn" ? withChips(m.text, m.sources) : m.text}</p>)}
+                {msgs.map((m, i) => <p key={i} className={m.from === "me" ? "mmsg" : "jmsg"}>{m.from === "jinn" ? <JinnText text={m.text} sources={m.sources} /> : m.text}</p>)}
                 {busy && <p className="jmsg"><FishBusy label={`${JINN_NAME} is thinking...`} /></p>}
               </div>
               <div role="alert">{err && <p className="status error" style={{ margin: "0 12px 8px" }}>{err}</p>}</div>

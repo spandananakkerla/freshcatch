@@ -1,8 +1,10 @@
+import { TRACKING_MODE } from "@/backend/config";
 import { prisma } from "@/backend/db/client";
 import { audit } from "@/backend/services/admin/audit";
 import { AdminError } from "@/backend/services/admin/catalogue";
 import { getCleaningFeePaise } from "@/backend/services/cart";
 import { forgetGstRates, getGstRates } from "@/backend/services/gst";
+import { forgetChatSettings } from "@/backend/services/jinn/chat";
 import { forgetGlobalSlotCapacity, getGlobalSlotCapacity } from "@/backend/services/slot-capacity";
 import { forgetStoreList } from "@/backend/services/store";
 import type { SettingsInput } from "@/backend/validation/admin";
@@ -13,13 +15,18 @@ import type { AdminSettings } from "@/shared/types/admin";
 
 /** The settings of the store the admin is working in, plus the global ones that apply to every store. */
 export async function getSettings(storeId: number): Promise<AdminSettings> {
-  const [store, global, cleaning, gst] = await Promise.all([
+  const [store, global, cleaning, gst, chatRows] = await Promise.all([
     prisma.darkStore.findUniqueOrThrow({ where: { id: storeId }, include: { slotTemplates: { orderBy: { startTime: "asc" } } } }),
     getGlobalSlotCapacity(),
     getCleaningFeePaise(),
     getGstRates(),
+    prisma.appSetting.findMany({ where: { key: { startsWith: "chat_" } } }),
   ]);
+  const chat = Object.fromEntries(chatRows.map((r) => [r.key, r.value])) as Record<string, unknown>;
+  const rateMode = TRACKING_MODE === "demo" ? "demo" : "live";
+  const rate = (k: string, d: number) => (typeof chat[`chat_${rateMode === "demo" ? "demo_" : ""}rate_${k}`] === "number" ? (chat[`chat_${rateMode === "demo" ? "demo_" : ""}rate_${k}`] as number) : d);
   return {
+    jinn: { enabled: chat.chat_enabled !== false, guestAccess: chat.chat_guest_access === true, perMin: rate("per_min", rateMode === "demo" ? 20 : 10), perDay: rate("per_day", rateMode === "demo" ? 300 : 100), rateMode },
     global: { slotCapacity: global, cleaningFeePaise: cleaning, gstItemsPercent: gst.itemsPercent, gstFeesPercent: gst.feesPercent },
     store: { id: store.id, name: store.name, slotCapacity: store.slotCapacity, deliveryFeePaise: store.deliveryFeePaise, minOrderPaise: store.minOrderPaise, serviceRadiusKm: store.serviceRadiusKm, gstin: store.gstin },
     slots: store.slotTemplates.map((t) => ({ id: t.id, start: t.startTime, end: t.endTime, label: slotLabel(t.startTime, t.endTime), cutoffMinutes: t.cutoffMinutes, capacity: t.capacity })),
@@ -43,6 +50,12 @@ export async function saveSettings(storeId: number, input: SettingsInput, actor:
     if (input.global) {
       await tx.appSetting.upsert({ where: { key: "gst_items_percent" }, update: { value: input.global.gstItemsPercent }, create: { key: "gst_items_percent", value: input.global.gstItemsPercent } });
       await tx.appSetting.upsert({ where: { key: "gst_fees_percent" }, update: { value: input.global.gstFeesPercent }, create: { key: "gst_fees_percent", value: input.global.gstFeesPercent } });
+    }
+    if (input.jinn) {
+      const pre = TRACKING_MODE === "demo" ? "chat_demo_rate_" : "chat_rate_";
+      for (const [key, value] of [["chat_enabled", input.jinn.enabled], ["chat_guest_access", input.jinn.guestAccess], [`${pre}per_min`, input.jinn.perMin], [`${pre}per_day`, input.jinn.perDay]] as const) {
+        await tx.appSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
+      }
     }
     if (input.store) await tx.darkStore.update({ where: { id: storeId }, data: { gstin: input.store.gstin ? input.store.gstin.trim().toUpperCase() : null, slotCapacity: input.store.slotCapacity, deliveryFeePaise: input.store.deliveryFeePaise, minOrderPaise: input.store.minOrderPaise, serviceRadiusKm: input.store.serviceRadiusKm } });
     for (const s of input.slots ?? []) await tx.slotTemplate.update({ where: { id: s.id }, data: { capacity: s.capacity, cutoffMinutes: s.cutoffMinutes } });
@@ -69,4 +82,5 @@ export async function saveSettings(storeId: number, input: SettingsInput, actor:
   forgetStoreList();
   forgetGlobalSlotCapacity();
   forgetGstRates();
+  forgetChatSettings();
 }

@@ -65,3 +65,12 @@ For each problem, note: the page, what you did, what you expected, what happened
 ## 10. Quick feel
 - [ ] Anything that takes more than a second with nothing moving on screen.
 - [ ] Tab through the checkout and the product page with the keyboard only; zoom the browser to 200 percent.
+
+## 11. Round 3 (Jinn answers, references, busy card)
+- [ ] Logged out: no chat button. Logged in: the button shows.
+- [ ] Ask Jinn "What are the available time slots?": the answer cites the FAQ question and the live slot availability, as numbered references with a Sources list.
+- [ ] Ask "what are the mutton options": a list and a source that opens the products page showing only mutton.
+- [ ] Ask "Give me receipes of chicken": recipe titles, and the source opens the product page at the recipes with the recipes open.
+- [ ] Ask "I want to change the slot time of my order": the FAQ answer (cancel and re-order), not an order status.
+- [ ] Ask "Where is my order?": the status and slot, with a link to the order page.
+- [ ] Place an order: a centred card with the fish dims the whole page; nothing behind it can be clicked until the order page opens. **(never seen in a browser)**

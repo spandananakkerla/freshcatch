@@ -61,6 +61,12 @@ export const settingsSchema = z.object({
     gstin: z.string().trim().nullable().refine((v) => v === null || v === "" || gstinProblem(v) === null, "The GSTIN does not look right: it has 15 characters, like 36ABCDE1234F1Z5, and a correct last character."),
     serviceRadiusKm: z.number("Enter the delivery radius in km").min(1, "The delivery radius must be at least 1 km").max(200, "The delivery radius cannot be more than 200 km"),
   }).optional(),
+  jinn: z.object({
+    enabled: z.boolean(),
+    guestAccess: z.boolean(),
+    perMin: z.number("Enter messages per minute").int("Enter a whole number").min(1, "At least 1 message per minute").max(100, "No more than 100 messages per minute"),
+    perDay: z.number("Enter messages per day").int("Enter a whole number").min(1, "At least 1 message per day").max(5000, "No more than 5000 messages per day"),
+  }).optional(),
   slots: z.array(z.object({ id: z.number().int().positive(), capacity: cap.nullable(), cutoffMinutes: z.number().int().min(0, "The cutoff cannot be negative").max(720, "The cutoff cannot be more than 12 hours") })).max(20).optional(),
 });
 export type SettingsInput = z.infer<typeof settingsSchema>;

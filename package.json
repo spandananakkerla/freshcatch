@@ -22,7 +22,8 @@
     "summaries:refresh": "tsx prisma/refresh-summaries.ts",
     "photos:import": "tsx prisma/import-photos.ts",
     "check:css": "node scripts/check-css.mjs",
-    "faq:sync": "tsx prisma/sync-faqs.ts"
+    "faq:sync": "tsx prisma/sync-faqs.ts",
+    "evals": "tsx prisma/run-evals.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",

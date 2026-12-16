@@ -9,6 +9,7 @@ const ITEMS = [
   { href: "/admin/stock", label: "Daily stock" },
   { href: "/admin/products", label: "Products" },
   { href: "/admin/settings", label: "Slots and settings" },
+  { href: "/admin/chats", label: "Jinn traces" },
 ];
 
 export default function AdminNav() {
