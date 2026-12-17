@@ -75,7 +75,16 @@ ${t.stockTail}${store ? "" : t.stockNoLocation}`, sources: r.sources };
         const live = r.sources.find((x) => x.id.startsWith("SLT-"));
         const faqText = faq ? blocks[r.sources.indexOf(faq)].replace(/^[^\n]*\n/, "") : "";
         const liveText = live ? blocks[r.sources.indexOf(live)].replace(/^[^\n]*\n/, "") : "";
-        return { reply: `${faq ? `${faqText} [${faq.id}]` : ""}${live ? `\n${t.liveSlots(store?.name ?? "")}\n${liveText} [${live.id}]` : ""}`.trim(), sources: r.sources.filter((x) => x === faq || x === live) };
+        // With a store the answer is only the live slots, for the day asked: short and to the point (D-156). Without a store (no live
+        // slots to show) the FAQ text answers.
+        if (live) {
+          const lines = liveText.split("\n").map((l) => l.trim()).filter(Boolean);
+          const wantsTomorrow = /(tomorrow|tmrw|\bkal\b|कल)/i.test(message);
+          const wantsToday = !wantsTomorrow && /(today|\baaj\b|आज)/i.test(message);
+          const wanted = lines.filter((l) => (wantsTomorrow ? /^tomorrow/i.test(l) : wantsToday ? /^today/i.test(l) : true));
+          return { reply: `${t.liveSlots(store?.name ?? "")}\n${(wanted.length ? wanted : lines).join("\n")} [${live.id}]`, sources: [live] };
+        }
+        return { reply: `${faqText} [${faq?.id ?? ""}]`.trim(), sources: faq ? [faq] : [] };
       }
       if (u.intent === "recipe") {
         const picks = r.sources.slice(0, 2).map((s, i) => {

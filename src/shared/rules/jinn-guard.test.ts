@@ -71,3 +71,7 @@ test("replies never carry HTML or links that are not FreshCatch's own", () => {
   assert.equal(cleanReply("Open https://freshcatch-fawn.vercel.app/faq for more."), "Open https://freshcatch-fawn.vercel.app/faq for more.");
   assert.equal(cleanReply("Order status [ORD-5] is on your page."), "Order status [ORD-5] is on your page.");
 });
+
+test("greetings with typos or stretched letters are still greetings", () => {
+  for (const m of ["Helllo", "hii", "heyyy", "helo", "HELLO!!", "hellooo"]) assert.equal(understand(m).intent, "greeting", m);
+});

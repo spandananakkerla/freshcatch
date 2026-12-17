@@ -30,7 +30,7 @@ const RECIPE = /\b((?!receipts?\b)rec[a-z]{1,3}p[a-z]{1,3}s?|what (can|should) i
 const POLICY = /\b(privacy|personal data|my data|data (do|you)|collect\w*|cookies?|accessib\w*|screen ?reader|wcag|contrast|keyboard)\b/i;
 const CHANGE_Q = /\b(change|reschedule|re-schedule|move|shift|different|another|modify|edit|update)\b[^.?!]*\b(slot|time|timing|delivery time|delivery slot)\b/i;
 const POLICY_Q = /\b(can i|could i|how (do|can|long)|until when|till when|policy|allowed|possible|what happens)\b[^.?!]*\b(cancel\w*|refund\w*|change|return)\b/i;
-const GREETING = /^\s*(hi|hello|hey|namaste|good (morning|afternoon|evening)|hola)\b[\s!.?,]*$/i;
+const GREETING = /^\s*(hi+|hel+o+|helo+|hey+|namaste+|good (morning|afternoon|evening)|hola)\b[\s!.?,]*$/i; // also "Helllo", "hii", "heyyy"
 const THANKS = /^\s*(thanks|thank you|thx|ok thanks|great thanks|cheers)\b[\s!.?,]*$/i;
 const FAQ_WORDS = /\b(deliver\w*|slot|payment|pay|card|wallet|netbanking|cash on delivery|cod|cancel\w*|invoice|account|password|address|weight|gross|net|yield|clean\w*|scale|frozen|freeze|store|storage|policy|hours|timing|minimum order|fee|charge)\b/i;
 

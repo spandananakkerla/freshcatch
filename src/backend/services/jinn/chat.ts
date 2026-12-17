@@ -67,16 +67,19 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
   const intent = understand(message).intent;
   let usage: AiUsage | null = null;
   let toolText: string | undefined;
+  // A very short message the rules do not recognise ("Helllo", "delivry?") is most likely a typo, not off-topic: the AI decides, and
+  // politely declines if it really is off-topic. Longer off-topic messages are declined at once, which costs nothing.
+  const shortUnclear = intent === "offtopic" && message.split(/\s+/).length <= 3 && aiJinnEnabled();
   if (intent === "human" && input.user) {
     // Someone asked for a person: a ticket is made at once and carries the last few turns, so nobody has to repeat themselves (D-153).
     const recent = history.slice(-4).map((h) => `${h.role === "user" ? "Customer" : "Jinn"}: ${h.text.slice(0, 200)}`).join("\n");
     const t = await createTicket(input.user.id, { category: "OTHER", priority: "NORMAL", summary: "Customer asked to speak to a person", details: `Customer message: ${message}${recent ? `\nRecent chat:\n${recent}` : ""}` }, "AGENT_FALLBACK");
     answer = { reply: escalateReply(t.ticketId, lang), sources: t.sources, ticketId: t.ticketId };
-  } else if (intent !== "injection" && intent !== "offtopic") {
+  } else if (intent !== "injection" && (intent !== "offtopic" || shortUnclear)) {
     // 1. The fast path (D-153): exact questions (greetings, thanks, slots, policies, plain stock and price lookups, the
     //    customer's own order) are answered at once by verified templates. Hindi and Hinglish use it only for the simplest ones.
     const fastOk = lang === "en" || intent === "greeting" || intent === "thanks" || intent === "order" || intent === "slots";
-    const fast = fastOk ? await answerWithoutAI(input.user, input.store, message, { noTicket: true }) : null;
+    const fast = fastOk && !shortUnclear ? await answerWithoutAI(input.user, input.store, message, { noTicket: true }) : null;
     if (fast && !fast.unsure) {
       answer = fast;
     } else if (aiJinnEnabled()) {
