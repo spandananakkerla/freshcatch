@@ -65,6 +65,7 @@ async function main() {
       update: {},
       create: {
         slug: p.slug,
+        usualLandingTime: landing[p.slug]?.landed ?? "06:00",
         name: p.name,
         category: p.category,
         description: p.description,

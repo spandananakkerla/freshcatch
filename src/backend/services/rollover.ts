@@ -1,7 +1,7 @@
 import { TRACKING_MODE } from "@/backend/config";
 import { prisma } from "@/backend/db/client";
 import { allocateScheduledOrders, scheduledDemand } from "@/backend/services/stock";
-import { usualLandingClock } from "@/shared/rules/landing-times";
+import { landingClockFor } from "@/shared/rules/landing-times";
 import { istToday } from "@/shared/rules/time";
 
 // Demo mode only (D-041, D-042). In live mode stock is entered by the store's admin each day, never created here.
@@ -40,7 +40,7 @@ export async function ensureTodayStock(store: { id: number; dailyStockTemplate: 
         const template = (store.dailyStockTemplate ?? {}) as Record<string, number>;
         // Orders scheduled for today were placed yesterday: buy extra to cover them on top of the usual target (D-075).
         const demand = await scheduledDemand(tx, store.id, today);
-        const products = hasToday ? [] : await tx.product.findMany({ where: { slug: { in: Object.keys(template) }, active: true }, select: { id: true, slug: true } });
+        const products = hasToday ? [] : await tx.product.findMany({ where: { slug: { in: Object.keys(template) }, active: true }, select: { id: true, slug: true, usualLandingTime: true } });
         const now = new Date();
         for (const p of products) {
           const base = template[p.slug];
@@ -49,7 +49,7 @@ export async function ensureTodayStock(store: { id: number; dailyStockTemplate: 
           // Keep each product's origin from its latest earlier batch. The landing time of day is the product's own usual one, never copied from
           // yesterday: a first visit before the usual time makes today's stock land "now", and copying that would repeat it every day (D-176).
           const prev = await tx.batch.findFirst({ where: { darkStoreId: store.id, productId: p.id, receivedOn: { lt: today } }, orderBy: { receivedOn: "desc" } });
-          const clock = usualLandingClock(p.slug);
+          const clock = landingClockFor(p);
           let landedAt = new Date(`${dayKey}T${clock}:00+05:30`);
           if (landedAt > now) landedAt = now; // it cannot have landed in the future
           const batch = await tx.batch.create({

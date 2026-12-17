@@ -8,7 +8,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { usualLandingClock } from "../src/shared/rules/landing-times";
+import { landingClockFor } from "../src/shared/rules/landing-times";
 import { dayKey, istToday } from "../src/shared/rules/time";
 
 const args = process.argv.slice(2);
@@ -32,10 +32,10 @@ async function run() {
   const today = istToday();
   const key = dayKey(today);
   const now = new Date();
-  const batches = await prisma.batch.findMany({ where: { receivedOn: today, lotCode: { startsWith: "DEMO-" } }, include: { product: { select: { slug: true, name: true } } } });
+  const batches = await prisma.batch.findMany({ where: { receivedOn: today, lotCode: { startsWith: "DEMO-" } }, include: { product: { select: { slug: true, name: true, usualLandingTime: true } } } });
   let changed = 0, waiting = 0;
   for (const b of batches) {
-    const usual = new Date(`${key}T${usualLandingClock(b.product.slug)}:00+05:30`);
+    const usual = new Date(`${key}T${landingClockFor(b.product)}:00+05:30`);
     if (usual > now) { waiting++; continue; } // not landed yet at its usual time: leave it
     if (b.landedAt && Math.abs(b.landedAt.getTime() - usual.getTime()) < 60_000) continue;
     changed++;

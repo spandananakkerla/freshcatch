@@ -14,10 +14,11 @@ async function call(method: "POST" | "PATCH", body: unknown): Promise<string | n
 const kgToG = (v: string) => Math.round(Number(v.replace(",", ".")) * 1000);
 
 /** Add today's stock for one product, in kg. */
-export function ReceiveForm({ productId, name }: { productId: number; name: string }) {
+export function ReceiveForm({ productId, name, usualLandingTime }: { productId: number; name: string; usualLandingTime: string }) {
   const router = useRouter();
   const [kg, setKg] = useState("");
   const [origin, setOrigin] = useState("");
+  const [time, setTime] = useState(usualLandingTime);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   async function submit(e: React.FormEvent) {
@@ -25,7 +26,7 @@ export function ReceiveForm({ productId, name }: { productId: number; name: stri
     const grams = kgToG(kg);
     if (!Number.isFinite(grams) || grams < 100) return setMsg({ ok: false, text: "Enter the weight in kg, for example 12.5." });
     setBusy(true);
-    const err = await call("POST", { productId, grams, origin: origin || undefined });
+    const err = await call("POST", { productId, grams, origin: origin || undefined, landedTime: time || undefined });
     setBusy(false);
     if (err) return setMsg({ ok: false, text: err });
     setMsg({ ok: true, text: `Added ${formatWeight(grams)}.` });
@@ -36,6 +37,7 @@ export function ReceiveForm({ productId, name }: { productId: number; name: stri
     <form onSubmit={submit} className="mini" aria-label={`Add stock for ${name}`}>
       <div className="field"><label htmlFor={`kg-${productId}`}>Add kg</label><input id={`kg-${productId}`} inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} placeholder="12.5" /></div>
       <div className="field"><label htmlFor={`or-${productId}`}>Origin (optional)</label><input id={`or-${productId}`} value={origin} onChange={(e) => setOrigin(e.target.value)} maxLength={80} style={{ width: 150 }} /></div>
+      <div className="field"><label htmlFor={`lt-${productId}`}>Landed at (IST)</label><input id={`lt-${productId}`} type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-describedby={`lth-${productId}`} /><span id={`lth-${productId}`} className="hint">Starts from this product's usual time. Change it if this lot landed at another time.</span></div>
       <button className="btn" type="submit" disabled={busy}>{busy ? "Adding..." : "Add stock"}</button>
       {msg && <span role="status" className={msg.ok ? "" : "tag-warn"}>{msg.text}</span>}
     </form>

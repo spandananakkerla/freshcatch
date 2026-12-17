@@ -247,15 +247,16 @@ model SlotInstance {
 // ---------- Catalogue ----------
 
 model Product {
-  id          Int      @id @default(autoincrement())
-  slug        String   @unique
-  name        String
-  category    Category
-  description String
-  imageUrl    String? // a file under /public/products, used when no uploaded image is set
-  imageAlt    String?
-  imageId     Int? // an uploaded image (admin upload, D-099)
-  active      Boolean  @default(true)
+  id               Int      @id @default(autoincrement())
+  slug             String   @unique
+  name             String
+  category         Category
+  description      String
+  imageUrl         String? // a file under /public/products, used when no uploaded image is set
+  imageAlt         String?
+  imageId          Int? // an uploaded image (admin upload, D-099)
+  active           Boolean  @default(true)
+  usualLandingTime String? // "HH:MM" in IST: when this product's fresh stock usually lands. Set by the admin; the daily demo stock and the Add stock form start from it (D-176)
 
   tags    ProductTag[]
   cuts    ProductCut[]

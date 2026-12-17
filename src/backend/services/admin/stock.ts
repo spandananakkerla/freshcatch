@@ -4,6 +4,7 @@ import { AdminError } from "@/backend/services/admin/catalogue";
 import { audit } from "@/backend/services/admin/audit";
 import { allocateScheduledOrders } from "@/backend/services/stock";
 import type { CategoryKey } from "@/shared/labels";
+import { landingClockFor } from "@/shared/rules/landing-times";
 import { istToday } from "@/shared/rules/time";
 import type { AdminStockRow } from "@/shared/types/admin";
 
@@ -29,25 +30,29 @@ export async function getStockOverview(storeId: number): Promise<AdminStockRow[]
     const reservedG = mine.reduce((s, b) => s + b.reservedG, 0);
     return {
       productId: p.id, name: p.name, category: p.category as CategoryKey, onHandG, reservedG, freeG: onHandG - reservedG,
-      tomorrowDemandG: demand.get(p.id) ?? 0, targetG: template[p.slug] ?? null,
+      usualLandingTime: landingClockFor(p), tomorrowDemandG: demand.get(p.id) ?? 0, targetG: template[p.slug] ?? null,
       batches: mine.map((b) => ({ id: b.id, origin: b.origin, supplier: b.supplier, landedAt: b.landedAt, grossReceived: b.grossReceived, onHandG: b.onHandG, reservedG: b.reservedG })),
     };
   });
 }
 
 /** Records today's fresh stock for a product. Fresh stock expires at the end of the day (D-042). */
-export async function receiveStock(storeId: number, input: { productId: number; grams: number; origin?: string; supplier?: string }, actor: { id: number; email: string }): Promise<{ batchId: number }> {
+export async function receiveStock(storeId: number, input: { productId: number; grams: number; origin?: string; supplier?: string; landedTime?: string }, actor: { id: number; email: string }): Promise<{ batchId: number }> {
   const product = await prisma.product.findUnique({ where: { id: input.productId } });
   if (!product || !product.active) throw new AdminError("Choose an active product.");
   const today = istToday();
   const day = today.toISOString().slice(0, 10);
+  // When it landed: the time the admin gave (the product's usual time by default). Stock cannot have landed in the future, so a time that has not come yet is recorded as now.
+  const now = new Date();
+  const given = input.landedTime ? new Date(`${day}T${input.landedTime}:00+05:30`) : now;
+  const landedAt = given > now ? now : given;
   const batchId = await prisma.$transaction(async (tx) => {
     const n = await tx.batch.count({ where: { darkStoreId: storeId, productId: product.id, receivedOn: today } });
     const batch = await tx.batch.create({
       data: {
         darkStoreId: storeId, productId: product.id, receivedOn: today, expiresOn: today,
         grossReceived: input.grams, onHandG: input.grams,
-        supplier: input.supplier || null, origin: input.origin || null, landedAt: new Date(),
+        supplier: input.supplier || null, origin: input.origin || null, landedAt,
         lotCode: `ADM-${day}-${product.slug}-${n + 1}`,
       },
     });

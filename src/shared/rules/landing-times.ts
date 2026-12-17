@@ -1,5 +1,5 @@
-// The usual time of day each product's fresh stock lands (IST), by product (D-176). The daily demo roll-over uses it, so every day's
-// "landed" time is the product's own, instead of copying yesterday's (which let one early visit make every product land at the same time).
+// Starting landing times (IST) for the seeded products (D-176). They are copied into each product's own "usual landing time" (set by the admin in
+// the product form), which the daily roll-over and the Add stock form use. This table is only the starting point and the fallback.
 export const USUAL_LANDING: Record<string, string> = {
 "seer-fish": "05:40",
   "rohu-fish": "06:10",
@@ -30,3 +30,9 @@ export const DEFAULT_LANDING = "06:00";
 
 /** "HH:MM" in IST when this product's stock usually lands. */
 export const usualLandingClock = (slug: string): string => USUAL_LANDING[slug] ?? DEFAULT_LANDING;
+
+/** "HH:MM" on a 24-hour clock, or null when it is fine. */
+export const landingTimeProblem = (v: string): string | null => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? null : "Enter a time like 06:15.");
+
+/** The time the product's stock usually lands: the admin's own value, else the starting table, else the default. */
+export const landingClockFor = (p: { slug: string; usualLandingTime?: string | null }): string => p.usualLandingTime ?? usualLandingClock(p.slug);
