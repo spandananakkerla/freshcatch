@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { aiAllowed, noteAiFailure, recordAiUsage } from "@/backend/services/ai-budget";
 import type { Answer, Who } from "@/backend/services/jinn/fallback";
 import { createTicket, getUserOrders, searchKb, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
 import { JINN_NAME } from "@/shared/rules/jinn";
@@ -76,6 +77,7 @@ export interface Turn { role: "user" | "assistant"; text: string }
 
 /** Returns null when the AI could not answer (no answer, an error or a refusal): the caller then uses the fallback. */
 export async function answerWithAI(user: Who | null, store: StoreCtx | null, history: Turn[], message: string): Promise<(Answer & { sourceIds: Set<string>; usage: AiUsage }) | null> {
+  if (!(await aiAllowed()).ok) return null; // switched off, daily cap reached or credits used up: the basic mode answers (D-153)
   try {
     const client = new Anthropic({ timeout: 25_000, maxRetries: 1 });
     const messages: Anthropic.MessageParam[] = [...history.map((h) => ({ role: h.role, content: h.text })), { role: "user", content: message }];
@@ -89,12 +91,14 @@ export async function answerWithAI(user: Who | null, store: StoreCtx | null, his
       const res = await client.messages.create({
         model: MODEL,
         max_tokens: 1500,
-        system: `${SYSTEM}\n\nCONTEXT\n${who} ${where}`,
+        // The fixed part is marked for caching (re-read at a tenth of the price on later turns); who is asking comes after it.
+        system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }, { type: "text", text: `CONTEXT\n${who} ${where}` }],
         tools: user ? TOOLS : TOOLS.filter((t) => t.name === "search_website_kb"),
         messages,
         output_config: { effort: "low" },
       });
-      usage.inputTokens += res.usage?.input_tokens ?? 0;
+      await recordAiUsage("jinn", MODEL, res.usage);
+      usage.inputTokens += (res.usage?.input_tokens ?? 0) + (res.usage?.cache_read_input_tokens ?? 0) + (res.usage?.cache_creation_input_tokens ?? 0);
       usage.outputTokens += res.usage?.output_tokens ?? 0;
       if (res.stop_reason === "refusal") return null;
       const text = res.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
@@ -124,6 +128,7 @@ export async function answerWithAI(user: Who | null, store: StoreCtx | null, his
     return null; // too many rounds: let the fallback answer
   } catch (e) {
     console.error(JSON.stringify({ level: "warn", msg: "Jinn AI failed, using the basic mode", err: e instanceof Error ? e.name : "error" })); // never log the message or the key
+    await noteAiFailure(e);
     return null;
   }
 }
