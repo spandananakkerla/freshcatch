@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { formatRupees, formatWeight } from "@/shared/format";
+import { TAG_LABELS, type TagKey } from "@/shared/labels";
 import { PACK_SIZES_G, linePricePaise } from "@/shared/rules/weights";
+
+const OCCASIONS: TagKey[] = ["BIRYANI", "CURRY", "GRILL_BBQ", "HIGH_PROTEIN_KETO"];
 import type { CookingPlan } from "@/shared/types/cooking";
 
 // "What are you cooking tonight?" (D-169): a dish in, a basket out. The page only shows the plan; the cart API checks and prices everything again.
@@ -54,22 +57,26 @@ export default function CookingBox({ loggedIn }: { loggedIn: boolean }) {
 
   const cut = plan?.kind === "plan" ? plan.cuts.find((c) => c.id === cutId) : undefined;
   return (
-    <section className="card pad" aria-labelledby="cook-h" style={{ marginBottom: 22 }}>
-      <h2 id="cook-h">What are you cooking tonight?</h2>
-      <p className="muted" style={{ marginTop: 4 }}>Type a dish. I will show the recipe and a basket from today&apos;s fresh stock, ready to add to your cart.</p>
-      <form onSubmit={ask} style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
+    <section className="cook" aria-labelledby="cook-h" style={{ margin: "30px 0" }}>
+      <h2 id="cook-h">What are we cooking today?</h2>
+      <form onSubmit={ask} className="in2">
         <label className="visually-hidden" htmlFor="cook-q">Dish you want to cook</label>
-        <input id="cook-q" value={dish} onChange={(e) => setDish(e.target.value)} placeholder="For example chicken biryani, fish curry, prawn masala" maxLength={80} style={{ flex: "1 1 260px" }} />
+        <input id="cook-q" value={dish} onChange={(e) => setDish(e.target.value)} placeholder="Type a dish, for example chicken biryani or fish curry" maxLength={80} style={{ flex: 1, border: 0, outline: "none", background: "transparent", minHeight: 40, padding: 0 }} />
         <button className="btn cta" type="submit" disabled={busy || dish.trim().length < 3}>{busy && !plan ? "Finding the recipe…" : "Show me the recipe"}</button>
       </form>
-      <div aria-live="polite">
+      <ul className="occ" style={{ marginTop: 14 }} aria-label="Or pick an occasion">
+        {OCCASIONS.map((t) => <li key={t}><Link href={`/products?tag=${t}`}>{TAG_LABELS[t]}</Link></li>)}
+      </ul>
+      <p>Type a dish to get the recipe and a basket from today&apos;s stock, or pick an occasion to see what suits it.</p>
+      <div aria-live="polite" style={{ textAlign: "left", marginTop: 16 }}>
         {error && <p className="status error" style={{ marginTop: 10 }}>{error}</p>}
         {plan?.kind === "unknown" && <p className="muted" style={{ marginTop: 10 }}>I do not have that dish yet. Try a dish made with our chicken, mutton, fish or prawns, such as chicken curry.</p>}
         {plan?.kind === "declined" && <p className="muted" style={{ marginTop: 10 }}>That one needs something FreshCatch does not sell. I can help with dishes made from our chicken, mutton, fish or prawns.</p>}
         {plan?.kind === "plan" && (
-          <div className="grid2" style={{ marginTop: 14 }}>
+          <div className="grid2 card pad" style={{ marginTop: 14, color: "var(--ink)" }}>
             <div>
               <h3>{plan.dish.title} <span className="muted" style={{ fontWeight: 400 }}>· {plan.dish.minutes} min</span></h3>
+              <p className="muted" style={{ fontSize: 13, margin: 0 }}>AI-written recipe</p>
               <h4 style={{ marginTop: 8 }}>Ingredients</h4>
               <ul style={{ paddingLeft: 18 }}>{plan.dish.ingredients.map((i, k) => <li key={k}>{i}</li>)}</ul>
               <details style={{ marginTop: 8 }}><summary>Steps</summary><ol style={{ paddingLeft: 18, marginTop: 6 }}>{plan.dish.steps.map((s, k) => <li key={k}>{s}</li>)}</ol></details>
@@ -88,13 +95,13 @@ export default function CookingBox({ loggedIn }: { loggedIn: boolean }) {
                     {PACK_SIZES_G.map((s) => <option key={s} value={s} disabled={s > cut.maxNetG}>{formatWeight(s)}{s > cut.maxNetG ? " · not enough left" : ""}</option>)}
                   </select>
                   <p style={{ marginTop: 10 }}>Price: <b>{formatRupees(linePricePaise(cut.pricePerKgPaise, netG))}</b></p>
-                  <p className="muted" style={{ fontSize: 13 }}>The cart checks stock and price again when you add it.</p>
+                  <p style={{ marginTop: 6, fontSize: 14 }}><b>Today:</b> {cut.available && netG <= cut.maxNetG ? "in stock" : "sold out"} · <b>Tomorrow:</b> you can schedule it in any open slot</p>
                   <button className="btn cta" type="button" onClick={add} disabled={busy || added} style={{ marginTop: 8 }}>{added ? "Added to cart" : loggedIn ? "Add to cart" : "Log in to add"}</button>
                   {added && <p style={{ marginTop: 8 }}><Link href="/cart" className="lk">View your cart ›</Link></p>}
                 </>
               ) : (
                 <>
-                  <p style={{ marginTop: 6 }}><b>{plan.product.name}</b> is sold out in your store right now.</p>
+                  <p style={{ marginTop: 6 }}><b>{plan.product.name}</b> is sold out in your store today. You can still schedule it for tomorrow from its product page: <Link href={`/products/${plan.product.slug}`} className="lk">open {plan.product.name}</Link>.</p>
                   {plan.alternatives.length > 0 && (
                     <>
                       <p className="muted" style={{ marginTop: 6 }}>You could cook it with:</p>

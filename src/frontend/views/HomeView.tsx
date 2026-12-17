@@ -77,13 +77,17 @@ export default function HomeView({ storeName, slots, products, selectedCategory:
       </section>
 
       <div className="in page">
+        <ul className="trust" aria-label="Why you can trust FreshCatch">
+          <li><ProductIcon kind="chicken" size={26} /> Cut after you order</li>
+          <li><ProductIcon kind="fish" size={26} /> Chilled at 0–4 °C</li>
+          <li><ProductIcon kind="prawn" size={26} /> Weighed, shown on your order</li>
+        </ul>
+
         {dbDown ? (
           <p className="status error">The product catalogue is not available right now. Please try again shortly.</p>
         ) : !storeName ? (
           <div id="board"><LocationRequired title="Today's Catch Board" text="What landed this morning and how much is left depends on your area. Set your location to see it." /></div>
         ) : (
-          <>
-          <CookingBox loggedIn={loggedIn} />
           <section id="board" aria-labelledby="board-title">
             <div className="sechead">
               <div>
@@ -108,22 +112,10 @@ export default function HomeView({ storeName, slots, products, selectedCategory:
             )}
             <p style={{ marginTop: 14 }}><Link href="/products" className="btn out">See all products</Link></p>
           </section>
-          </>
         )}
 
-        <ul className="trust" aria-label="Why you can trust FreshCatch">
-          <li><ProductIcon kind="chicken" size={26} /> Cut after you order</li>
-          <li><ProductIcon kind="fish" size={26} /> Chilled at 0–4 °C</li>
-          <li><ProductIcon kind="prawn" size={26} /> Weighed, shown on your order</li>
-        </ul>
 
-        <section className="cook" style={{ marginTop: 30 }} aria-labelledby="cook-title">
-          <h2 id="cook-title">What are we cooking today?</h2>
-          <ul className="occ">
-            {OCCASIONS.map((t) => <li key={t}><Link href={`/products?tag=${t}`}>{TAG_LABELS[t]}</Link></li>)}
-          </ul>
-          <p>Pick an occasion to see what suits it. Items are filtered by what is in stock at your store.</p>
-        </section>
+        <CookingBox loggedIn={loggedIn} />
 
         <section className="sec" aria-labelledby="cats-title">
           <h2 id="cats-title">Shop by category</h2>
