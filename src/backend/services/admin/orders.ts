@@ -12,21 +12,22 @@ const FLOW: OrderStatusKey[] = ["PLACED", "CONFIRMED", "PACKING", "PACKED", "OUT
 
 export type OrderFilter = { status?: OrderStatusKey; day?: "today" | "tomorrow" | "all" };
 
-/** Orders of one store, newest first. The store is part of every query, so an admin cannot see another store's orders. */
-export async function listAdminOrders(storeId: number, f: OrderFilter): Promise<AdminOrderRow[]> {
+/** Orders of the given stores (the ones the admin is assigned to), newest first, with the total that match. The stores are part of every query, so an admin cannot see another store's orders. */
+export async function listAdminOrders(storeIds: number[], f: OrderFilter, limit: number): Promise<{ rows: AdminOrderRow[]; total: number }> {
   const today = istToday();
   const date = f.day === "today" ? today : f.day === "tomorrow" ? addDays(today, 1) : undefined;
-  const rows = await prisma.order.findMany({
-    where: { darkStoreId: storeId, ...(f.status ? { status: f.status } : {}), ...(date ? { slotInstance: { date } } : {}) },
+  const where = { darkStoreId: { in: storeIds }, ...(f.status ? { status: f.status } : {}), ...(date ? { slotInstance: { date } } : {}) };
+  const [total, rows] = await Promise.all([prisma.order.count({ where }), prisma.order.findMany({
+    where,
     orderBy: { id: "desc" },
-    take: 100,
-    include: { user: { select: { name: true } }, slotInstance: { include: { template: true } }, _count: { select: { items: true } } },
-  });
-  return rows.map((o) => ({
-    id: o.id, createdAt: o.createdAt, customer: o.user.name, status: o.status as OrderStatusKey,
+    take: limit,
+    include: { darkStore: { select: { name: true } }, user: { select: { name: true } }, slotInstance: { include: { template: true } }, _count: { select: { items: true } } },
+  })]);
+  return { total, rows: rows.map((o) => ({
+    id: o.id, storeName: o.darkStore.name, createdAt: o.createdAt, customer: o.user.name, status: o.status as OrderStatusKey,
     slotLabel: slotLabel(o.slotInstance.template.startTime, o.slotInstance.template.endTime), slotDate: o.slotInstance.date,
     totalPaise: o.totalPaise, packs: o._count.items, scheduled: o.stockPending, needsAttention: o.needsAttention,
-  }));
+  })) };
 }
 
 function nextStep(status: OrderStatusKey): OrderStatusKey | null {
@@ -34,8 +35,8 @@ function nextStep(status: OrderStatusKey): OrderStatusKey | null {
   return i >= 0 && i < FLOW.length - 1 ? FLOW[i + 1] : null;
 }
 
-export async function getAdminOrder(storeId: number, orderId: number): Promise<AdminOrderDetail | null> {
-  const o = await prisma.order.findFirst({ where: { id: orderId, darkStoreId: storeId }, include: { ...orderDetailInclude, user: { select: { name: true, email: true, phone: true } } } });
+export async function getAdminOrder(storeIds: number[], orderId: number): Promise<AdminOrderDetail | null> {
+  const o = await prisma.order.findFirst({ where: { id: orderId, darkStoreId: { in: storeIds } }, include: { ...orderDetailInclude, user: { select: { name: true, email: true, phone: true } } } });
   if (!o) return null;
   const detail = toOrderDetail(o);
   const next = nextStep(detail.status);
@@ -52,9 +53,9 @@ export async function getAdminOrder(storeId: number, orderId: number): Promise<A
 }
 
 /** Moves an order one step forward, or cancels it. Stock, slot place and payment follow the change in one transaction. */
-export async function setOrderStatus(storeId: number, orderId: number, to: OrderStatusKey, note: string | undefined, actor: { id: number; email: string }): Promise<void> {
+export async function setOrderStatus(storeIds: number[], orderId: number, to: OrderStatusKey, note: string | undefined, actor: { id: number; email: string }): Promise<void> {
   await prisma.$transaction(async (tx) => {
-    const o = await tx.order.findFirst({ where: { id: orderId, darkStoreId: storeId }, include: { payments: true } });
+    const o = await tx.order.findFirst({ where: { id: orderId, darkStoreId: { in: storeIds } }, include: { payments: true } });
     if (!o) throw new AdminError("Order not found in this store.", 404);
     const from = o.status as OrderStatusKey;
     if (from === "DELIVERED" || from === "CANCELLED") throw new AdminError(`This order is already ${from === "DELIVERED" ? "delivered" : "cancelled"}.`, 409);

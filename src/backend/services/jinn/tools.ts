@@ -1,3 +1,4 @@
+import { TRACKING_MODE } from "@/backend/config";
 import { prisma } from "@/backend/db/client";
 import { listProducts } from "@/backend/services/catalogue";
 import { getOrderForUser } from "@/backend/services/orders";
@@ -188,6 +189,9 @@ export async function getUserOrders(userId: number, args: { order_id?: number; s
   return { text: parts.join("\n\n"), sources };
 }
 
+/** The customer has made as many tickets today as the daily limit allows. */
+export class TicketLimitError extends Error {}
+
 export interface TicketArgs { category: string; priority: string; summary: string; details: string; order_id?: number }
 const CATEGORIES = ["ORDER_ISSUE", "QUALITY", "MISSING_OR_SHORT_ITEM", "DELIVERY", "PAYMENT", "WEBSITE_PROBLEM", "UNANSWERED_QUESTION", "OTHER"];
 const PRIORITIES = ["LOW", "NORMAL", "HIGH"];
@@ -201,9 +205,23 @@ export async function createTicket(userId: number, args: TicketArgs, source: "AG
   let orderId: number | null = null;
   if (args.order_id) orderId = (await prisma.order.findFirst({ where: { id: Number(args.order_id), userId }, select: { id: true } }))?.id ?? null; // only the customer's own order
   const recent = await prisma.supportTicket.findFirst({ where: { userId, summary, createdAt: { gt: new Date(Date.now() - 10 * 60_000) } } });
-  // At most 5 tickets per customer per day (D-148): after that the newest open ticket is reused, so a chat cannot flood the support team.
-  const today = recent ? 0 : await prisma.supportTicket.count({ where: { userId, createdAt: { gt: new Date(Date.now() - 24 * 3_600_000) } } });
-  const newest = !recent && today >= 5 ? await prisma.supportTicket.findFirst({ where: { userId }, orderBy: { id: "desc" } }) : null;
-  const t = recent ?? newest ?? (await prisma.supportTicket.create({ data: { userId, orderId, category, priority, summary, details, source } }));
-  return { ticketId: t.id, text: `Ticket TKT-${t.id} was ${recent || newest ? "already open" : "created"} (priority ${t.priority}). The support team will review it and contact the customer. No refund or compensation has been promised.`, sources: [{ id: `TKT-${t.id}`, title: `Ticket #${t.id}`, url: "/support" }] };
+  // A daily limit (D-162): 20 in demo mode, 8 live. When it is reached no ticket is made and the customer is told so; a new problem is
+  // never attached to an unrelated older ticket.
+  if (!recent) {
+    const today = await prisma.supportTicket.count({ where: { userId, createdAt: { gt: new Date(Date.now() - 24 * 3_600_000) } } });
+    if (today >= (TRACKING_MODE === "demo" ? 20 : 8)) throw new TicketLimitError();
+  }
+  const t = recent ?? (await prisma.supportTicket.create({
+    data: {
+      userId, orderId, category, priority, summary, details, source,
+      // The conversation starts with what the customer said and a note from Jinn, so the ticket page reads like a thread.
+      messages: { create: [{ author: "USER", body: details }, { author: "AGENT_BOT", body: "I have passed this to our support team. They will review it and reply here. You can add more details below at any time." }] },
+    },
+  }));
+  return { ticketId: t.id, text: `Ticket TKT-${t.id} was ${recent ? "already open" : "created"} (priority ${t.priority}). The support team will review it and contact the customer. No refund or compensation has been promised.`, sources: [{ id: `TKT-${t.id}`, title: `Ticket #${t.id}`, url: `/support/${t.id}` }] };
+}
+
+/** Like createTicket, but returns null when the customer has used today's ticket allowance (D-162). */
+export async function tryCreateTicket(userId: number, args: TicketArgs, source: "AGENT" | "AGENT_FALLBACK"): Promise<(ToolOutcome & { ticketId: number }) | null> {
+  try { return await createTicket(userId, args, source); } catch (e) { if (e instanceof TicketLimitError) return null; throw e; }
 }

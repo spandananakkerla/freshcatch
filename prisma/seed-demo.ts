@@ -204,14 +204,39 @@ async function run() {
     await prisma.review.create({ data: { userId: main.id, productId: rohuProduct.id, orderItemId: rohu.id, rating: 4, text: "Fresh and cleaned neatly. Delivered inside the slot.", createdAt: slotStartsAt(demoDay, "12:30"), updatedAt: slotStartsAt(demoDay, "12:30") } });
   }
 
-  // ---- Two support tickets (one raised by Jinn, one by the shopper) ----
-  const delivered = await prisma.order.findFirst({ where: { userId: main.id, status: "DELIVERED" }, orderBy: { id: "desc" } });
-  const t1 = await prisma.supportTicket.create({ data: { userId: main.id, category: "UNANSWERED_QUESTION", priority: "NORMAL", summary: "Asked about a bulk order for a function", details: `Customer asked whether 20 kg of chicken can be delivered for a family function; Jinn had no answer. ${TAG_TICKET}`, status: "OPEN", source: "AGENT" } });
-  await prisma.ticketMessage.create({ data: { ticketId: t1.id, author: "AGENT_BOT", body: "I could not find this in our policies, so I have asked the store team to reply." } });
-  if (delivered) {
-    const t2 = await prisma.supportTicket.create({ data: { userId: main.id, orderId: delivered.id, category: "QUALITY", priority: "HIGH", summary: "Pieces were uneven", details: `Some curry cut pieces were much larger than the others. ${TAG_TICKET}`, status: "OPEN", source: "USER" } });
-    await prisma.ticketMessage.create({ data: { ticketId: t2.id, author: "USER", body: "Some curry cut pieces were much larger than the others." } });
+  // ---- Support tickets through their whole life, with conversations (D-164): Open, In progress, Resolved and Closed ----
+  type Msg = ["USER" | "AGENT_BOT" | "STAFF", string, number, number]; // author, text, days before the demo day, hour
+  interface TicketSpec { who: { id: number }; withOrder?: boolean; category: "ORDER_ISSUE" | "QUALITY" | "MISSING_OR_SHORT_ITEM" | "DELIVERY" | "PAYMENT" | "WEBSITE_PROBLEM" | "UNANSWERED_QUESTION" | "OTHER"; priority: "LOW" | "NORMAL" | "HIGH"; status: "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED"; source: "AGENT" | "AGENT_FALLBACK" | "USER"; summary: string; msgs: Msg[] }
+  const BOT = "I have passed this to our support team. They will review it and reply here. You can add more details below at any time.";
+  const specs: TicketSpec[] = [
+    { who: main, category: "ORDER_ISSUE", priority: "NORMAL", status: "CLOSED", source: "USER", summary: "My invoice shows an old address", msgs: [["USER", "The invoice for my last order shows my old flat number. Can you correct it?", 6, 10], ["STAFF", "Thank you for telling us. We have updated the address on your account. New invoices will show it correctly.", 6, 14], ["USER", "Thanks, that is fixed now.", 5, 9], ["STAFF", "Glad to hear it. We are closing this ticket. Write to us any time you need help.", 5, 11]] },
+    { who: main, withOrder: true, category: "QUALITY", priority: "HIGH", status: "RESOLVED", source: "AGENT", summary: "Curry cut pieces were uneven", msgs: [["USER", "Some curry cut pieces were much larger than the others.", 4, 13], ["AGENT_BOT", BOT, 4, 13], ["STAFF", "We are sorry about that. We have shared your photo with the butcher team and added a note to your account so your next cut is checked twice.", 3, 10], ["STAFF", "We have also added a Rs 50 credit to your next order. Marking this as resolved. Reply here if it happens again.", 3, 10]] },
+    { who: main, withOrder: true, category: "MISSING_OR_SHORT_ITEM", priority: "NORMAL", status: "IN_PROGRESS", source: "USER", summary: "One pack was missing from my order", msgs: [["USER", "My order had 3 packs but only 2 arrived. The boneless chicken pack is missing.", 1, 17], ["STAFF", "Thank you for letting us know. We are checking the packing record for your order and will reply here by this evening.", 1, 18]] },
+    { who: main, category: "UNANSWERED_QUESTION", priority: "NORMAL", status: "OPEN", source: "AGENT", summary: "Asked about a bulk order for a function", msgs: [["USER", "Can 20 kg of chicken be delivered for a family function next week?", 0, 9], ["AGENT_BOT", BOT, 0, 9]] },
+    { who: main, category: "DELIVERY", priority: "NORMAL", status: "OPEN", source: "AGENT_FALLBACK", summary: "Delivery was late", msgs: [["USER", "My delivery came 40 minutes after the slot ended.", 0, 8], ["AGENT_BOT", BOT, 0, 8], ["USER", "Any update on this?", 0, 12]] },
+    { who: shoppers[0], category: "PAYMENT", priority: "NORMAL", status: "RESOLVED", source: "USER", summary: "Payment shown twice on my card", msgs: [["USER", "My card shows two charges for one order.", 5, 11], ["STAFF", "We checked and only one payment was taken. The second line is a temporary bank hold that disappears in 2 to 3 days.", 4, 15], ["USER", "Understood, thank you.", 4, 16], ["STAFF", "You are welcome. Marking this as resolved.", 4, 16]] },
+    { who: shoppers[1], withOrder: true, category: "QUALITY", priority: "HIGH", status: "IN_PROGRESS", source: "AGENT", summary: "The fish smelled bad", msgs: [["USER", "The fish in my order smelled bad when I opened the pack.", 2, 12], ["AGENT_BOT", BOT, 2, 12], ["STAFF", "We are very sorry. Please do not eat it. Our quality team is checking the batch that came to your store that morning and we will update you here today.", 2, 13]] },
+    { who: shoppers[2], category: "OTHER", priority: "LOW", status: "CLOSED", source: "USER", summary: "Please delete my old saved address", msgs: [["USER", "Please delete the address I saved in Pune, I have moved.", 6, 9], ["STAFF", "Done. The old address has been removed from your account.", 6, 12]] },
+    { who: shoppers[3], category: "WEBSITE_PROBLEM", priority: "NORMAL", status: "OPEN", source: "AGENT", summary: "The cart page did not load", msgs: [["USER", "The cart page showed a blank screen for a while.", 1, 19], ["AGENT_BOT", BOT, 1, 19]] },
+    { who: shoppers[4], category: "UNANSWERED_QUESTION", priority: "LOW", status: "RESOLVED", source: "AGENT", summary: "Asked about gift cards", msgs: [["USER", "Do you sell gift cards?", 3, 15], ["AGENT_BOT", BOT, 3, 15], ["STAFF", "We do not offer gift cards yet. We have noted your request for the team. Thank you for the idea.", 2, 10]] },
+    { who: shoppers[5], category: "DELIVERY", priority: "NORMAL", status: "IN_PROGRESS", source: "USER", summary: "Could the rider call before arriving?", msgs: [["USER", "The rider could not find our gate. Could he call before arriving next time?", 0, 7], ["STAFF", "Thanks for the feedback. We have added a note to your delivery address asking the rider to call first.", 0, 10]] },
+    { who: shoppers[0], category: "OTHER", priority: "LOW", status: "OPEN", source: "USER", summary: "Please add more fish varieties", msgs: [["USER", "Feedback: it would be great to have squid and crab as well.", 0, 6]] },
+  ];
+  let ticketCount = 0;
+  for (const sp of specs) {
+    const order = sp.withOrder ? await prisma.order.findFirst({ where: { userId: sp.who.id, status: "DELIVERED" }, orderBy: { id: "desc" } }) : null;
+    const when = (m: Msg) => slotStartsAt(addDays(demoDay, -m[2]), `${String(m[3]).padStart(2, "0")}:00`);
+    const first = sp.msgs[0];
+    await prisma.supportTicket.create({
+      data: {
+        userId: sp.who.id, orderId: order?.id ?? null, category: sp.category, priority: sp.priority, status: sp.status, source: sp.source, summary: sp.summary,
+        details: `${first[1]} ${TAG_TICKET}`, createdAt: when(first),
+        messages: { create: sp.msgs.map((m) => ({ author: m[0], body: m[1], createdAt: when(m) })) },
+      },
+    });
+    ticketCount++;
   }
+  console.log(`Support tickets: ${ticketCount} (open, in progress, resolved and closed, with conversations).`);
   console.log("Done. Run `npm run summaries:refresh` if you want the review summaries rebuilt.");
 }
 

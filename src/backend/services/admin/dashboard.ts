@@ -1,4 +1,6 @@
 import { prisma } from "@/backend/db/client";
+import { customerCounts } from "@/backend/services/admin/customers";
+import { countOpenTickets } from "@/backend/services/admin/support";
 import { getStockOverview } from "@/backend/services/admin/stock";
 import type { OrderStatusKey } from "@/shared/order-labels";
 import { slotLabel } from "@/shared/rules/slots";
@@ -25,6 +27,7 @@ export async function getDashboard(storeId: number): Promise<DashboardData> {
     const kept = rows.filter((o) => o.status !== "CANCELLED");
     return { label: dayLabel.format(day), orders: kept.length, cancelled: rows.length - kept.length, revenuePaise: kept.reduce((s, o) => s + o.totalPaise, 0) };
   });
+  const [openTickets, cust] = await Promise.all([countOpenTickets(), customerCounts()]);
   const todayByStatus: DashboardData["todayByStatus"] = {};
   let revenue = 0;
   for (const o of todays) {
@@ -37,6 +40,9 @@ export async function getDashboard(storeId: number): Promise<DashboardData> {
     todayTotal: todays.length,
     todayRevenuePaise: revenue,
     scheduledTomorrow,
+    openTickets,
+    customers: cust.customers,
+    newCustomers7d: cust.newCustomers7d,
     needsAttention,
     slotFill: instances.map((t) => ({ label: slotLabel(t.startTime, t.endTime), booked: t.instances[0]?.bookedCount ?? 0, capacity: t.instances[0]?.capacity ?? t.capacity })),
     lowStock: stock.filter((r) => r.onHandG > 0 && r.freeG < Math.max(2000, r.onHandG * 0.2)).map((r) => ({ name: r.name, freeG: r.freeG })),

@@ -26,6 +26,7 @@ export interface AdminStockRow {
 
 export interface AdminOrderRow {
   id: number;
+  storeName: string;
   createdAt: Date;
   customer: string;
   status: OrderStatusKey;
@@ -52,6 +53,9 @@ export interface DashboardData {
   todayTotal: number;
   todayRevenuePaise: number;
   scheduledTomorrow: number;
+  openTickets: number;
+  customers: number;
+  newCustomers7d: number;
   needsAttention: number;
   slotFill: { label: string; booked: number; capacity: number }[];
   lowStock: { name: string; freeG: number }[];
@@ -67,4 +71,13 @@ export interface AdminSettings {
   global: { slotCapacity: number | null; cleaningFeePaise: number; gstItemsPercent: number; gstFeesPercent: number };
   store: { id: number; name: string; openTime: string; closeTime: string; slotCapacity: number | null; deliveryFeePaise: number; minOrderPaise: number; serviceRadiusKm: number; gstin: string | null };
   slots: AdminSlotSetting[];
+}
+
+// Customers (D-168)
+export interface AdminCustomerRow { id: number; name: string; email: string; phone: string | null; joined: Date; orders: number; spentPaise: number; lastOrderAt: Date | null; openTickets: number }
+export interface AdminCustomerDetail extends AdminCustomerRow {
+  addresses: number;
+  cancelled: number;
+  recentOrders: { id: number; createdAt: Date; status: string; totalPaise: number; storeName: string; storeId: number }[];
+  tickets: { id: number; summary: string; status: string; createdAt: Date }[];
 }

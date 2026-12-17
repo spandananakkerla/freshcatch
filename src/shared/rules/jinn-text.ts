@@ -5,7 +5,7 @@
 export type Lang = "en" | "hi" | "hinglish";
 
 const DEVANAGARI = /[ऀ-ॿ]/;
-const HINGLISH = /\b(kahan|kaha|kaise|kab|kitna|kitne|kitni|kya|hai|hain|nahi|nahin|mera|meri|mere|aap|aapka|aapke|mujhe|chahiye|bhai|bhaiya|didi|namaste|namaskar|dhanyavad|dhanyawad|shukriya|madad|machhli|machli|murgi|jhinga|kharab|badbu|sada|galat|daam|dam|kimat|kimmat|abhi|aaj|kal|milega|milegi|aayega|aayegi|pahunch\w*|bhejo|bata\w*|karo|kar\s?do|rakho|paisa|wapas)\b/i;
+const HINGLISH = /\b(kahan|kaha|kaise|kab|kitna|kitne|kitni|kya|hai|hain|nahi|nahin|mera|meri|mere|aap|aapka|aapke|mujhe|chahiye|bhai|bhaiya|didi|namaste|namaskar|dhanyavad|dhanyawad|shukriya|madad|machhli|machli|murgi|jhinga|kharab|badbu|sada|galat|daam|dam|kimat|kimmat|abhi|aaj|kal|milega|milegi|aayega|aayegi|pahunch\w*|bhejo|bata\w*|karo|kar\s?do|rakho|paisa|wapas|mein|rakha|rakhi|rakhe|tha|thi|raha|rahi|rahe|hoon|liye|wala|wali|ganda|gandi|kharab)\b/i;
 
 export function detectLang(message: string): Lang {
   if (DEVANAGARI.test(message)) return "hi";
@@ -79,7 +79,7 @@ const TEXT: Record<Lang, T> = {
       : "I'm sorry I couldn't fully help with that. Please log in so I can share the details with our support team and they can connect with you soon.",
     complaintSorry: "I'm sorry to hear that.",
     complaint: (o, t, u) => `I'm really sorry about that, and thank you for telling us. I've noted it${o ? ` for order #${o}` : ""} and passed it to our support team, who will review it and contact you. Your ticket number is [TKT-${t}].${u ? " If you are unwell, please speak to a doctor. I can't give medical advice." : ""} Is there anything else I can add to help them?`,
-    orderNone: (o) => o ? `I couldn't find order #${o} on your account. Please check the number, or look at your orders page.` : "I couldn't find any orders on your account yet. Once you place one, I can track it for you.",
+    orderNone: (o) => o ? `Order #${o} isn't on your account, so I can't share anything about it. I can only look up your own orders. Please check the number, or look at your orders page.` : "I couldn't find any orders on your account yet. Once you place one, I can track it for you.",
     order: (title, status, slot, id) => `${title} is ${status.toLowerCase()}, with delivery in the ${slot} slot. Every step is on the order page [${id}]. Is there anything else you need for this order?`,
     stockTail: "You can pick a cut and weight on each product page.",
     catIntro: (b) => `We have ${b}:`,
@@ -103,7 +103,7 @@ const TEXT: Record<Lang, T> = {
       : "Maaf kijiye, main isme poori madad nahi kar paya. Kripya log in kar lijiye taaki main details support team ko bhej sakoon aur woh jaldi aapse sampark kar sakein.",
     complaintSorry: "Yeh sunkar mujhe bahut afsos hai.",
     complaint: (o, t, u) => `Mujhe iske liye sach mein bahut afsos hai, aur humein batane ke liye shukriya. Maine ise${o ? ` order #${o} ke liye` : ""} note kar liya hai aur support team ko bhej diya hai, woh ise dekhkar aapse sampark karenge. Aapka ticket number [TKT-${t}] hai.${u ? " Agar aapki tabiyat theek nahi hai, to kripya doctor se milein. Main medical salah nahi de sakta." : ""} Kya main unki madad ke liye kuch aur jod sakta hoon?`,
-    orderNone: (o) => o ? `Mujhe aapke account par order #${o} nahi mila. Kripya number check kijiye, ya orders page dekhiye.` : "Aapke account par abhi koi order nahi mila. Order karne ke baad main use track kar dunga.",
+    orderNone: (o) => o ? `Order #${o} aapke account par nahi hai, isliye main uske baare mein kuch nahi bata sakta. Main sirf aapke apne orders dekh sakta hoon. Kripya number check kijiye, ya orders page dekhiye.` : "Aapke account par abhi koi order nahi mila. Order karne ke baad main use track kar dunga.",
     order: (title, status, slot, id) => `${title} ka status: ${status}, delivery ${slot} slot mein. Har step order page par dekh sakte hain [${id}]. Is order ke liye aur kuch chahiye?`,
     stockTail: "Har product page par aap cut aur weight chun sakte hain.",
     catIntro: (b) => `Humare paas ${b} hain:`,
@@ -127,7 +127,7 @@ const TEXT: Record<Lang, T> = {
       : "क्षमा करें, मैं इसमें पूरी मदद नहीं कर सका। कृपया लॉग इन करें ताकि मैं जानकारी सपोर्ट टीम को भेज सकूँ और वे जल्द आपसे संपर्क करें।",
     complaintSorry: "यह सुनकर मुझे बहुत खेद है।",
     complaint: (o, t, u) => `इसके लिए मुझे सचमुच बहुत खेद है, और हमें बताने के लिए धन्यवाद। मैंने इसे${o ? ` ऑर्डर #${o} के लिए` : ""} दर्ज कर लिया है और सपोर्ट टीम को भेज दिया है, वे इसे देखकर आपसे संपर्क करेंगे। आपका टिकट नंबर [TKT-${t}] है।${u ? " अगर आपकी तबीयत ठीक नहीं है, तो कृपया डॉक्टर से मिलें। मैं चिकित्सा सलाह नहीं दे सकता।" : ""} क्या मैं उनकी मदद के लिए कुछ और जोड़ सकता हूँ?`,
-    orderNone: (o) => o ? `मुझे आपके खाते में ऑर्डर #${o} नहीं मिला। कृपया नंबर जाँचें, या ऑर्डर पेज देखें।` : "आपके खाते में अभी कोई ऑर्डर नहीं मिला। ऑर्डर करने के बाद मैं उसे ट्रैक कर दूँगा।",
+    orderNone: (o) => o ? `ऑर्डर #${o} आपके खाते में नहीं है, इसलिए मैं उसके बारे में कुछ नहीं बता सकता। मैं केवल आपके अपने ऑर्डर देख सकता हूँ। कृपया नंबर जाँचें, या ऑर्डर पेज देखें।` : "आपके खाते में अभी कोई ऑर्डर नहीं मिला। ऑर्डर करने के बाद मैं उसे ट्रैक कर दूँगा।",
     order: (title, status, slot, id) => `${title} की स्थिति: ${status}, डिलीवरी ${slot} स्लॉट में। हर चरण ऑर्डर पेज पर देखें [${id}]। क्या इस ऑर्डर के लिए और कुछ चाहिए?`,
     stockTail: "हर प्रोडक्ट पेज पर आप कट और वज़न चुन सकते हैं।",
     catIntro: (b) => `हमारे पास ${b} हैं:`,
@@ -144,6 +144,29 @@ const TEXT: Record<Lang, T> = {
 };
 
 export const jinnText = (lang: Lang): T => TEXT[lang];
+
+/**
+ * The language to reply in (D-166): the language of the customer's latest message. A message with no clear language of
+ * its own (one or two words such as "ok", "250", "thanks") keeps the language of their previous message.
+ */
+export function replyLang(message: string, earlierCustomerMessages: string[] = []): Lang {
+  const own = detectLang(message);
+  if (own !== "en") return own;
+  const words = message.trim().split(/\s+/).filter(Boolean).length;
+  if (words > 2) return "en";
+  for (let i = earlierCustomerMessages.length - 1; i >= 0; i--) return detectLang(earlierCustomerMessages[i]);
+  return "en";
+}
+
+/** Does a drafted reply use the language and script the customer wrote in? Short replies and ids are not judged. */
+export function replyMatchesLang(reply: string, lang: Lang): boolean {
+  const text = reply.replace(/\[[A-Z]+-\d+\]/g, " ");
+  const devanagari = (text.match(/[ऀ-ॿ]/g) ?? []).length;
+  if (lang === "hi") return text.length < 25 || devanagari >= 5;
+  if (devanagari > 0) return false; // English and Hinglish are written in Latin letters
+  if (lang === "en") return new Set((text.match(new RegExp(HINGLISH.source, "gi")) ?? []).map((w) => w.toLowerCase())).size < 2;
+  return true;
+}
 
 /** What to tell the AI about the language, added to its instructions. */
 export const LANGUAGE_RULE = "LANGUAGE\n- Customers write in English, Hindi (Devanagari) or Hinglish (Hindi in English letters). Reply in the same language and script the customer used in their latest message. Keep source ids like [FAQ-12] exactly as they are. Product names and prices stay as they are.";

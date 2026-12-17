@@ -1,9 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { aiAllowed, noteAiFailure, recordAiUsage } from "@/backend/services/ai-budget";
 import type { Answer, Who } from "@/backend/services/jinn/fallback";
-import { createTicket, getUserOrders, searchKb, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
+import { getUserOrders, searchKb, tryCreateTicket, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
 import { JINN_NAME } from "@/shared/rules/jinn";
-import { LANGUAGE_RULE } from "@/shared/rules/jinn-text";
+import { LANGUAGE_RULE, type Lang } from "@/shared/rules/jinn-text";
 
 // Jinn with an AI key (D-020, D-104): Claude Haiku 5.5 with the three tools, run as a small loop we control. We use the
 // Messages API with our own tool loop because every call must be pinned to the signed-in customer, and because the
@@ -48,7 +48,8 @@ DATA ACCESS
 
 MONEY
 - Never promise or imply a refund, credit, replacement or compensation. For complaints (quality, spoilage, missing or short items, late delivery): apologise sincerely, confirm the order and item, collect the key details, create a ticket, and say the support team will review and contact them.
-- Food safety or health complaints: create a HIGH priority ticket; do not give medical advice.
+- Food safety or health complaints: do not give medical advice. A ticket is only for a problem tied to one of the customer's FreshCatch orders: a general remark about feeling unwell, with no link to an order, gets a kind reply and NO ticket.
+- COMPLAINT CHECK: before creating a ticket for a quality, smell, spoilage, missing item, late delivery or illness complaint, find out which of the customer's orders it is about (use get_user_orders, and look at recent delivered orders), and when it was noticed and how it was stored. If the customer has not said, ask. Pass the order_id when you create the ticket. Use HIGH priority for illness or food safety.
 
 TONE
 - Warm, friendly, polite and respectful, like a helpful shopkeeper. Thank the customer, acknowledge feelings first, use their name if known. Stay within FreshCatch limits. At most one emoji.
@@ -84,13 +85,14 @@ export interface AiUsage { model: string; inputTokens: number; outputTokens: num
 export interface Turn { role: "user" | "assistant"; text: string }
 
 /** Returns null when the AI could not answer (no answer, an error or a refusal): the caller then uses the fallback. */
-export async function answerWithAI(user: Who | null, store: StoreCtx | null, history: Turn[], message: string, opts: { feedback?: string } = {}): Promise<(Answer & { sourceIds: Set<string>; usage: AiUsage; toolText: string }) | null> {
+export async function answerWithAI(user: Who | null, store: StoreCtx | null, history: Turn[], message: string, opts: { feedback?: string; lang?: Lang } = {}): Promise<(Answer & { sourceIds: Set<string>; usage: AiUsage; toolText: string }) | null> {
   if (!(await aiAllowed()).ok) return null; // switched off, daily cap reached or credits used up: the basic mode answers (D-153)
   try {
     const client = new Anthropic({ timeout: 25_000, maxRetries: 1 });
     // On the one retry (D-148) a note says why the first draft was rejected; it is ours, not the customer's.
     const last: Anthropic.MessageParam = opts.feedback
       ? { role: "user", content: [{ type: "text", text: message }, { type: "text", text: `(System note, not from the customer: your previous draft was rejected because ${opts.feedback}. Write the answer again. Use only figures and facts from tool results, cite their sources, and keep it warm and short.)` }] }
+      : opts.lang ? { role: "user", content: [{ type: "text", text: message }, { type: "text", text: `(System note, not from the customer: reply in ${opts.lang === "hi" ? "Hindi in Devanagari script" : opts.lang === "hinglish" ? "Hinglish, Hindi in English letters" : "English"}, whatever language earlier messages used.)` }] }
       : { role: "user", content: message };
     const messages: Anthropic.MessageParam[] = [...history.map((h) => ({ role: h.role, content: h.text })), last];
     const toolText: string[] = [];
@@ -127,7 +129,8 @@ export async function answerWithAI(user: Who | null, store: StoreCtx | null, his
         try {
           if (block.name === "search_website_kb") out = await searchKb(store, input as never);
           else if (block.name === "get_user_orders" && user) out = await getUserOrders(user.id, input as never); // the user id is ours, never the model's
-          else if (block.name === "create_support_ticket" && user) { const t = await createTicket(user.id, input as never, "AGENT"); ticketId = t.ticketId; out = t; }
+          else if (block.name === "create_support_ticket" && user && ["QUALITY", "MISSING_OR_SHORT_ITEM", "DELIVERY", "ORDER_ISSUE"].includes(String((input as { category?: unknown }).category)) && !(input as { order_id?: unknown }).order_id) out = { text: "No ticket was created: a complaint must be tied to one of the customer's orders. Ask which order it is about, when they noticed the problem and how it was stored, then create the ticket with the order_id. If they cannot say, tell them kindly that you cannot raise a ticket without an order.", sources: [] };
+          else if (block.name === "create_support_ticket" && user) { const t = await tryCreateTicket(user.id, input as never, "AGENT"); if (t) { ticketId = t.ticketId; out = t; } else out = { text: "The customer has reached today's ticket limit, so no new ticket was made. Tell them kindly that the support team is already working on their earlier tickets and they can add details there.", sources: [] }; }
           else out = { text: "That tool is not available to this visitor.", sources: [] };
         } catch {
           out = { text: "That lookup failed. Tell the customer you could not check it right now and offer a support ticket.", sources: [] };

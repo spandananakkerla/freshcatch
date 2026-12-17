@@ -1,7 +1,7 @@
 // Jinn, the support assistant: the rules that do not depend on any AI (D-020, D-021, D-104). Message cleaning, finding
 // out what the customer wants, and the checks every reply must pass, in the AI mode and the fallback mode alike.
 
-import { GREETING_WORDS, THANKS_WORDS, jinnText, withEnglishHints, type Lang } from "./jinn-text";
+import { GREETING_WORDS, THANKS_WORDS, jinnText, replyMatchesLang, withEnglishHints, type Lang } from "./jinn-text";
 
 export const JINN_NAME = "Jinn"; // temporary name, one constant
 
@@ -36,6 +36,27 @@ const FAQ_WORDS = /\b(deliver\w*|slot|payment|pay|card|wallet|netbanking|cash on
 
 const FAQ_GENERIC = /\bhow (do|does|can|should)\b|\bwhat is\b/i; // only counts together with a FreshCatch word
 
+/**
+ * The order number a customer typed, or undefined (D-165). A number counts when it follows "#", or sits near the word
+ * "order" with only filler words between ("order no hai 250", "order number is 250", "250 number ka order"). A number
+ * with a unit or a count word after it ("2 kg", "3 packs") is a quantity, not an order number.
+ */
+export function findOrderId(text: string): number | undefined {
+  const quantity = /^\s*(?:kg|kgs|g|gm|gms|gram|grams|kilo|kilos|packs?|pieces?|items?|%|rs|inr|rupees?|₹)\b/i;
+  const ok = (digits: string, after: string) => !quantity.test(after) && Number(digits) > 0;
+  const hash = /#\s?(\d{1,7})\b/.exec(text);
+  if (hash && ok(hash[1], text.slice(hash.index + hash[0].length))) return Number(hash[1]);
+  // the number after the word "order", then the number before it; either way what follows the digits must not be a unit
+  // (the Hindi spellings of "order" are included: ऑर्डर, आर्डर, ऑडर)
+  for (const re of [/(?:\border\b|ऑर्डर|आर्डर|ऑडर)[^0-9\n]{0,25}?(\d{1,7})\b/gi, /\b(\d{1,7})\b[^0-9\n]{0,20}?(?:\border\b|ऑर्डर|आर्डर|ऑडर)/gi]) {
+    for (const m of text.matchAll(re)) {
+      const digitsAt = m.index + (m[0].startsWith(m[1]) ? 0 : m[0].lastIndexOf(m[1]));
+      if (ok(m[1], text.slice(digitsAt + m[1].length))) return Number(m[1]);
+    }
+  }
+  return undefined;
+}
+
 export interface Understood { intent: Intent; orderId?: number; priority: "LOW" | "NORMAL" | "HIGH" }
 
 /** Order of checks matters: safety and role-change attempts first, then what they are asking for. */
@@ -45,8 +66,7 @@ export function understand(message: string): Understood {
   if (INJECTION.test(m)) return { intent: "injection", priority: "NORMAL" };
   if (GREETING_WORDS.test(raw) || GREETING.test(raw)) return { intent: "greeting", priority: "LOW" };
   if (THANKS_WORDS.test(raw) || THANKS.test(raw)) return { intent: "thanks", priority: "LOW" };
-  const idMatch = m.match(/(?:#|order\s*(?:no\.?|number|id)?\s*)(\d{1,7})\b/i);
-  const orderId = idMatch ? Number(idMatch[1]) : undefined;
+  const orderId = findOrderId(m);
   if (FOOD_SAFETY.test(m)) return { intent: "complaint", orderId, priority: "HIGH" };
   if (COMPLAINT.test(m) && (ORDER.test(m) || /\b(fish|chicken|mutton|prawn|meat|pack|delivery|order|item)\b/i.test(m))) return { intent: "complaint", orderId, priority: "NORMAL" };
   if ((POLICY_Q.test(m) || CHANGE_Q.test(m)) && !/#\s?\d+/.test(m)) return { intent: "faq", priority: "LOW" };
@@ -106,8 +126,9 @@ const STOCK_CLAIM = /(?<!\b(?:what|which|that|items|products)\s)\b(is|are)\b[^.!
  * source, or states a rupee amount, weight, count or order number that the tools did not return. The `detail` says why,
  * so the AI can be asked once to fix it.
  */
-export function validateReply(reply: string, validIds: Set<string>, opts: { toolsReturnedSources: boolean; toolText?: string; userText?: string; recipe?: boolean }): Verdict {
+export function validateReply(reply: string, validIds: Set<string>, opts: { toolsReturnedSources: boolean; toolText?: string; userText?: string; recipe?: boolean; lang?: Lang }): Verdict {
   if (LEAK.test(reply) || MEDICAL.test(reply)) return { ok: false, reason: "refuse" };
+  if (opts.lang && !replyMatchesLang(reply, opts.lang)) return { ok: false, reason: "escalate", detail: `it was not written in the customer's language (${opts.lang === "hi" ? "Hindi in Devanagari script" : opts.lang === "hinglish" ? "Hinglish: Hindi in English letters" : "English"})` };
   if (opts.recipe) {
     // A recipe built in code from our catalogue or written under strict rules: its quantities and minutes are not tool facts, so only the
     // safety checks and the source ids apply.
@@ -127,6 +148,8 @@ export function validateReply(reply: string, validIds: Set<string>, opts: { tool
     if (listsSlots && !askedSlots) return { ok: false, reason: "escalate", detail: "it lists delivery slots, but the customer did not ask about slots; answer only the question asked" };
   }
   const asked = new Set(figuresIn(opts.userText ?? "")); // a number the customer typed may be repeated back ("I could not find order #99")
+  const typedOrder = findOrderId(opts.userText ?? "");
+  if (typedOrder) asked.add(`order${typedOrder}`);
   const figures = figuresIn(reply).filter((f) => !ALWAYS_OK.has(f) && !asked.has(f));
   if (figures.length > 0) {
     if (cited.length === 0) return { ok: false, reason: "escalate", detail: `it states ${figures.join(", ")} without any source` };
@@ -159,3 +182,11 @@ const isOwnUrl = (u: string) => /^https?:\/\/([a-z0-9-]+\.)*freshcatch[a-z0-9-]*
 export const refusalReply = (lang: Lang = "en") => jinnText(lang).refusal;
 export const escalateReply = (ticketNo: number | null, lang: Lang = "en") => jinnText(lang).escalate(ticketNo);
 export const loginReply = (lang: Lang = "en") => jinnText(lang).login;
+
+/** What a customer is told when they have used today's ticket allowance (D-162). */
+export const ticketLimitReply = (lang: Lang = "en"): string =>
+  lang === "hi"
+    ? "आज के लिए टिकट की सीमा पूरी हो चुकी है। हमारी सपोर्ट टीम आपके पिछले टिकट पर काम कर रही है, और आप वहाँ और जानकारी जोड़ सकते हैं।"
+    : lang === "hinglish"
+      ? "Aaj ke liye ticket ki limit poori ho chuki hai. Hamari support team aapke pichhle tickets par kaam kar rahi hai, aur aap wahan aur details jod sakte hain."
+      : "You have reached today's limit for new tickets. Our support team is already working on your earlier tickets, and you can add details there.";

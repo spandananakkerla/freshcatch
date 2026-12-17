@@ -217,11 +217,11 @@ model StoreAssignment {
 }
 
 model SlotTemplate {
-  id            Int    @id @default(autoincrement())
+  id            Int     @id @default(autoincrement())
   darkStoreId   Int
   startTime     String // HH:MM
   endTime       String // HH:MM
-  cutoffMinutes Int    @default(120)
+  cutoffMinutes Int     @default(120)
   capacity      Int? // this slot's own limit; empty means use the store's, then the global default (D-064, D-108)
   active        Boolean @default(true) // an inactive slot is hidden from customers; existing orders keep it
 
@@ -263,7 +263,7 @@ model Product {
   topUps  TopUpMarker[]
   reviews Review[]
   summary ReviewSummary?
-  image   ProductImage? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  image   ProductImage?  @relation(fields: [imageId], references: [id], onDelete: SetNull)
 
   @@index([category])
 }
@@ -291,7 +291,7 @@ model ProductCut {
   active              Boolean @default(true)
   imageId             Int? // this cut's own picture; the product's picture is used when it has none
 
-  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product    Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
   image      ProductImage? @relation(fields: [imageId], references: [id], onDelete: SetNull)
   cartItems  CartItem[]
   orderItems OrderItem[]
@@ -623,8 +623,20 @@ model ProductImage {
   large     Bytes // 1200 x 800, the product page
   createdAt DateTime @default(now())
 
-  products Product[]
-  cuts     ProductCut[]
+  products   Product[]
+  cuts       ProductCut[]
+  categories CategorySetting[]
+}
+
+// What the home page shows for each category (D-174): its photo, its place in the row and a one-line description.
+// One row per Category value. No photo chosen means the page uses a photo of one of its products.
+model CategorySetting {
+  category  Category      @id
+  sortOrder Int           @default(0)
+  blurb     String?
+  imageId   Int?
+  image     ProductImage? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  updatedAt DateTime      @updatedAt
 }
 
 // Saved AI recipes, one row per product cut, so the AI is asked about a cut only once (D-063, D-105).
