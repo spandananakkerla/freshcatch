@@ -79,3 +79,11 @@ Split approved in D-039. Full triage and reasoning: `design/scope-review.md`.
 - **Eval set in CI** (`npm run evals` against a throwaway database) and AI-mode evals once a key exists; add the owner's own demo questions as they appear.
 - **Jinn answer quality in the basic mode** is keyword-based with a coverage check (D-125); it fails safe (a ticket) but will ticket unusual rewordings. The AI mode is the real answer engine.
 
+## Added 2026-12-18
+- **Categories:** add, rename and delete categories from the admin (today only the photo, order and description are editable; the four names are fixed because filters, recipes and Jinn use them).
+- **Landing time per store:** the usual landing time is one value per product for all stores; a per-store value would need a store-and-product table.
+- **Photos:** replace the web-found product photos with properly licensed ones (Pexels, Pixabay, Unsplash) and credit them; record the source and licence of every photo at upload time.
+- **MCP server and automated flows** over Jinn's tools and the stock and ticket events (assessment criterion 02).
+- **Accessibility:** a rendered-page audit (colour contrast, keyboard order, zoom and reflow, touch targets) and a screen-reader pass; an automated axe check in the build.
+- **Jinn:** raw reply and guard reason in traces, trace retention, card-number scrubbing in stored chats, spam handling, emergency wording, offering the cooking box from recipe answers.
+- **Review summaries:** skip regeneration when reviews are unchanged, cap at the latest 50, keep the old summary when the AI fails.

@@ -8,6 +8,7 @@ Project documents:
 - `design/` PRD, architecture, UX, SEO and accessibility, AI agent design, scope review
 - `FUTURE_UPGRADES.md` Phase 2 and future work
 - `logs/` Claude session logs, one folder per date
+- `private/` the presenter's own notes (demo run sheet, Q&A notes, design explorations). Ignored by git; never pushed
 
 ## Status
 - Phase 1 (foundation): scaffold, schema and migrations, seed data, health endpoint, `robots` and `sitemap`.
@@ -23,7 +24,8 @@ Project documents:
 - A customer FAQ of 62 questions in 13 groups (D-114) and a technology-choices document, `design/technology-choices.md`.
 - Added 2026-12-16 to 2026-12-17: Jinn answers slots, policies, in-stock products, category lists, recipes and orders with source cards and in English, Hindi and Hinglish; Jinn traces and a 48-case eval set (D-117, D-125); Jinn on/off, guest access and message limits in the admin (D-119); order stages that follow the delivery slot (D-112); reviews for delivered buyers with an edit card (D-109, D-111); a full-screen busy card when placing an order (D-126); live at https://freshcatch-fawn.vercel.app/ in Singapore (D-120, D-121).
 - Added 2026-12-17: demo data script (`prisma/seed-demo.ts`), a 7-day sales table on the admin dashboard, the delivery day on the customer's orders list, a 6 to 8 PM slot with admin Add slot and Active switches, and a stock check that depends on the delivery day (an order for tomorrow is no longer blocked by today's leftover stock; D-140 to D-144).
-- Not built yet: the rest of the admin (customers and support ticket screens, reviews moderation, activity log, butcher station, FAQ editor, roles and permissions, theme picker, assigning admins, demo reset), Order again, the MCP server and automated flows, the AI spend cap, the demo script. The ordered to-do list is in `PLAN.md` section 5d; open items are at the end of `DECISION_AUDIT_LOG.md`.
+- Added 2026-12-17 to 2026-12-18: customer and admin support ticket pages with conversations and a daily ticket limit; orders and tickets lists that show a few first with Show more; admin Customers list and detail, Categories screen (photo, order, description), and admin orders across all of an admin's stores; Jinn finds a typed order number, asks which order before answering "where is my order" or raising a complaint ticket, and replies in the language of the latest message; a "What are we cooking today?" box (dish to recipe to basket to cart, with occasion buttons); real photos on the category cards; an About page; an editable landing time per product (product form) with a landed-at time and a prefilled origin when adding stock; a live "Customers say" summary that appears after a review is saved (D-163 to D-179).
+- Not built yet: reviews moderation, activity log, butcher station, FAQ editor, roles and permissions, theme picker, assigning admins, demo reset, Order again, adding or renaming a category, the MCP server and automated flows (assessment criterion 02).
 
 ## Project structure
 Front end and back end live in separate folders of the one Next.js app (D-072). `npm run check:boundaries` fails if they cross.
@@ -152,11 +154,12 @@ The admin password is never written in code. `npm run db:seed` uses `SEED_ADMIN_
 | `npm run db:seed` | Seed fictional data |
 | `npm run faq:sync` | Adds and updates only the FAQs from the seed data (matched by question); nothing else is reset. Safe to repeat, also on production |
 | `npm run photos:import` | Attaches the photos in `photos-inbox/` to products and cuts by file name (`hilsa.jpg`, `hilsa-currycut.jpg`; see the header of `prisma/import-photos.ts`). Safe to repeat |
-| `npm run summaries:refresh` | Rebuilds the "Customers say" summary of every product with 3 or more reviews (AI when `ANTHROPIC_API_KEY` is set, otherwise rule-based). Safe to repeat |
-| `npm run evals` | Runs Jinn's 48-case eval set through the real chat pipeline (AI when a key is set, otherwise the basic mode) and writes a report to `logs/evals/`. Creates `eval.jinn@freshcatch.test`; run only on dev or after a host check |
+| `npx tsx prisma/refresh-summaries.ts <host start> [--database neondb] [--skip slug,slug] [--apply]` (or `npm run summaries:refresh` for the dev database) | Rebuilds the "Customers say" summary of every product with 3 or more reviews (AI when `ANTHROPIC_API_KEY` is set, otherwise rule-based). Prints the host and database, stops if the host is not the one you typed, and is a dry run until you add `--apply`. `--skip` leaves products alone (for example one kept empty for a live demo). Safe to repeat |
+| `npm run evals` | Runs Jinn's 50-case eval set through the real chat pipeline (AI when a key is set, otherwise the basic mode) and writes a report to `logs/evals/`. Creates `eval.jinn@freshcatch.test`; run only on dev or after a host check |
 | `node scripts/setup-database.mjs <host start>` | Loads a fresh database: migrations, seed, FAQs and photos. Stops unless the host in `DATABASE_URL` and `DIRECT_DATABASE_URL` starts with what you typed |
 | `npx tsx prisma/<script>.ts --flag` | In PowerShell, `npm run x -- --flag` loses the `--`; run seeds and syncs this way when a flag is needed (`seed.ts --force`, `sync-faqs.ts --prune`) |
 | `npx tsx prisma/seed-demo.ts <host start> [--database neondb] [--demo-day YYYY-MM-DD] [--apply \| --remove]` | Demo data: 58 fictional orders over the 6 days before the demo day, the demo day itself and the day after (delivered, in progress, cancelled, cancellable, one full slot), one review, two tickets. Prints only what it would do unless `--apply`; every row it makes is tagged and a second run replaces its own rows; today's stock is not touched |
+| `npx tsx prisma/fix-landed-times.ts <host start> [--database neondb] [--apply]` | One-off repair (D-176): sets today's demo stock batches to each product's own usual landing time once that time has passed. Dry run by default; host and database guard |
 | `npx tsx prisma/set-admin-password.ts <host start> [--database neondb]` | Sets the admin password with a hidden prompt (see Test accounts) |
 | `npm run vercel-build` | What Vercel runs: migrate (Production only), then build. Do not run locally against production |
 

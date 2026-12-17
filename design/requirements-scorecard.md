@@ -4,6 +4,9 @@ Written 2026-12-16; updated at the end of the day (reviews, summary, images, 23 
 
 Evidence levels: **Verified** = seen working (dev or live, by a script run this session or the 41-check live smoke test of 2026-12-14); **Built** = code exists but not exercised end to end; **Not built**.
 
+## Update 2026-12-18
+Built since this was written: customer and admin support ticket screens, admin Customers and Categories, all-stores orders, the cooking box (recipe to basket to cart), Jinn order and complaint checks, language following, an About page, editable landing times, and real category photos. Not met or not claimed: an MCP server and automated flows (criterion 02); a rendered-page accessibility audit (only automated structural checks and theme contrast were run, so WCAG AA is not claimed); the literal "500 g buys 0.5 kg of stock" wording (documented, D-008).
+
 ## Data to start with (brief)
 
 | Requirement | Status | Evidence / gap |
