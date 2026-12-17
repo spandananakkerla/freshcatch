@@ -83,3 +83,23 @@ test("only answer what was asked: a slot list is rejected unless the customer as
   assert.equal(withUser("Which delivery slots are open tomorrow?").ok, true);
   assert.equal(withUser("what time can you deliver").ok, true);
 });
+
+test("an order number is found with filler words around it, and a quantity is not an order number", async () => {
+  const { findOrderId } = await import("./jinn");
+  for (const [text, id] of [
+    ["mera order no hai 250, kaha hai", 250],
+    ["where is order 250", 250],
+    ["Where is my order #250?", 250],
+    ["status of order number is 250 please", 250],
+    ["250 number ka order kahan hai", 250],
+    ["order id 12", 12],
+    ["मेरा ऑर्डर नंबर 250 कहाँ है", 250],
+  ] as const) assert.equal(findOrderId(text), id, text);
+  for (const text of ["Where is my order?", "I ordered 2 kg chicken", "my order of 2 kg chicken has not come", "can I order 500 g of fish", "I have 3 packs in my order"]) assert.equal(findOrderId(text), undefined, text);
+});
+
+test("an order number in the message makes it an order question with that number", () => {
+  const u = understand("mera order no hai 250, kaha hai");
+  assert.equal(u.intent, "order");
+  assert.equal(u.orderId, 250);
+});
