@@ -3,6 +3,7 @@ import { prisma } from "@/backend/db/client";
 import { aiJinnEnabled, answerWithAI, type AiUsage, type Turn } from "@/backend/services/jinn/ai";
 import { answerWithoutAI, type Answer, type Who } from "@/backend/services/jinn/fallback";
 import { handleComplaint } from "@/backend/services/jinn/complaint";
+import { handleOrderAsk } from "@/backend/services/jinn/order-ask";
 import { answerRecipe } from "@/backend/services/jinn/recipe-answer";
 import { tryCreateTicket, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
 import { rateLimit } from "@/backend/security/rate-limit";
@@ -79,7 +80,7 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
     if (r) { answer = r; isRecipe = true; if (r.ai) mode = "ai"; }
   }
   // A complaint, or the answer to "which order is this about?", goes through the complaint check first (D-167).
-  const complaintAnswer = !isRecipe && input.user && intent !== "injection" ? await handleComplaint(input.user, message, lang, history) : null;
+  const complaintAnswer = !isRecipe && input.user && intent !== "injection" ? ((await handleComplaint(input.user, message, lang, history)) ?? (await handleOrderAsk(input.user, input.store, message, lang, history))) : null;
   if (complaintAnswer) {
     answer = complaintAnswer;
     isRecipe = true; // built in code from the customer's own order records (order numbers and dates are not tool figures), so only the safety checks apply

@@ -26,6 +26,9 @@ const NEGATE = /^\s*(no|nope|nahi|nahin|नहीं)\b/i;
 /** The question Jinn asks, in each language: the three spellings are how a follow-up is recognised in the chat history. */
 export const COMPLAINT_ASK = /which order is this about|yeh kaun se order ke baare mein hai|यह किस ऑर्डर के बारे में है/i;
 
+/** The two questions Jinn asks when someone asks "where is my order?" without a number (D-171), in each language. */
+export const ORDER_ASK = /is this the order you are asking about|which order number do you mean|kya aap isi order ke baare mein puch rahe hain|aap kaun sa order number puch rahe hain|\u0915\u094d\u092f\u093e \u0906\u092a \u0907\u0938\u0940 \u0911\u0930\u094d\u0921\u0930 \u0915\u0947 \u092c\u093e\u0930\u0947 \u092e\u0947\u0902 \u092a\u0942\u091b \u0930\u0939\u0947 \u0939\u0948\u0902|\u0906\u092a \u0915\u094c\u0928 \u0938\u093e \u0911\u0930\u094d\u0921\u0930 \u0928\u0902\u092c\u0930 \u092a\u0942\u091b \u0930\u0939\u0947 \u0939\u0948\u0902/i;
+
 export type ComplaintCheck =
   | { action: "none" }
   | { action: "generic-illness" } // a remark about feeling unwell with no link to FreshCatch: kind reply, no ticket
@@ -52,8 +55,8 @@ export type FollowUp =
   | { kind: "ambiguous" }; // yes, but several orders were listed
 
 /** Is this message the answer to Jinn's "which order is this about?" Only short, on-topic replies count. */
-export function readFollowUp(message: string, lastAssistantText: string | undefined): FollowUp {
-  if (!lastAssistantText || !COMPLAINT_ASK.test(lastAssistantText)) return { kind: "not-a-follow-up" };
+export function readFollowUp(message: string, lastAssistantText: string | undefined, asked: RegExp = COMPLAINT_ASK): FollowUp {
+  if (!lastAssistantText || !asked.test(lastAssistantText)) return { kind: "not-a-follow-up" };
   if (message.trim().split(/\s+/).length > 40) return { kind: "not-a-follow-up" };
   const typed = findOrderId(withEnglishHints(message)) ?? findOrderId(message) ?? /^\D{0,12}?(\d{1,7})\b(?!\s*(?:kg|g|hours?|hrs?|minutes?|mins?|days?|din|ghante))/i.exec(message)?.[1];
   if (typed) return { kind: "order", orderId: Number(typed) };

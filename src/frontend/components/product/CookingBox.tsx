@@ -70,7 +70,6 @@ export default function CookingBox({ loggedIn }: { loggedIn: boolean }) {
           <div className="grid2" style={{ marginTop: 14 }}>
             <div>
               <h3>{plan.dish.title} <span className="muted" style={{ fontWeight: 400 }}>· {plan.dish.minutes} min</span></h3>
-              {plan.dish.fresh && <p className="muted" style={{ fontSize: 13 }}>AI-written recipe, saved for next time.</p>}
               <h4 style={{ marginTop: 8 }}>Ingredients</h4>
               <ul style={{ paddingLeft: 18 }}>{plan.dish.ingredients.map((i, k) => <li key={k}>{i}</li>)}</ul>
               <details style={{ marginTop: 8 }}><summary>Steps</summary><ol style={{ paddingLeft: 18, marginTop: 6 }}>{plan.dish.steps.map((s, k) => <li key={k}>{s}</li>)}</ol></details>

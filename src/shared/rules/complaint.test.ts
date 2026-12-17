@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkComplaint, readFollowUp, complaintProduct } from "./complaint";
+import { ORDER_ASK, checkComplaint, readFollowUp, complaintProduct } from "./complaint";
 
 const ASK = "Sorry. Which order is this about?\n• #412, 16 Dec: Broiler Chicken (Curry cut)\nPlease tell me the order number.";
 const ASK_TWO = "Sorry. Which order is this about?\n• #412, 16 Dec: A\n• #409, 15 Dec: B";
@@ -49,4 +49,17 @@ test("the product is found in English, Hinglish and Hindi", () => {
   assert.equal(complaintProduct("machhli kharab hai"), "FISH");
   assert.equal(complaintProduct("tiger prawns smell"), "PRAWNS");
   assert.equal(complaintProduct("the order was late"), null);
+});
+
+test("the answer to Jinn's order question is recognised in each language", () => {
+  const one = "I can see one order on your account: #412, placed on 16 Dec (Chicken). Is this the order you are asking about? Please reply yes, or tell me the order number.";
+  const many = "You have 3 orders on your account. Which order number do you mean? You can find it on your orders page.";
+  assert.deepEqual(readFollowUp("yes", one, ORDER_ASK), { kind: "order", orderId: 412 });
+  assert.deepEqual(readFollowUp("haan", one, ORDER_ASK), { kind: "order", orderId: 412 });
+  assert.deepEqual(readFollowUp("no", one, ORDER_ASK), { kind: "no" });
+  assert.deepEqual(readFollowUp("order 409", many, ORDER_ASK), { kind: "order", orderId: 409 });
+  assert.deepEqual(readFollowUp("409", many, ORDER_ASK), { kind: "order", orderId: 409 });
+  assert.deepEqual(readFollowUp("yes", many, ORDER_ASK), { kind: "ambiguous" });
+  assert.deepEqual(readFollowUp("yes", "Order #412 is delivered.", ORDER_ASK), { kind: "not-a-follow-up" });
+  for (const a of ["Kya aap isi order ke baare mein puch rahe hain?", "Aap kaun sa order number puch rahe hain?", "क्या आप इसी ऑर्डर के बारे में पूछ रहे हैं?", "आप कौन सा ऑर्डर नंबर पूछ रहे हैं?"]) assert.equal(ORDER_ASK.test(a), true, a);
 });
