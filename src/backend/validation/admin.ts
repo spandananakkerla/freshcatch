@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { slugify } from "@/shared/rules/catalogue";
 import { gstinProblem } from "@/shared/rules/gst";
+import { landingTimeProblem } from "@/shared/rules/landing-times";
 
 const category = z.enum(["CHICKEN", "MUTTON", "FISH", "PRAWNS"]);
 const cut = z.enum(["WHOLE", "CURRY_CUT", "BONELESS", "WHOLE_SKIN_ON", "WHOLE_SKIN_OFF"]);
@@ -14,6 +15,7 @@ export const productSchema = z.object({
   imageUrl: z.string().trim().max(300).refine((v) => v === "" || (/^\/[\w\-./]+$/.test(v) && !v.includes("..")) || /^https:\/\/(images\.unsplash\.com|images\.pexels\.com)\/\S+$/.test(v), "Use a file in /products (like /products/hilsa-fish.jpg) or a link from images.unsplash.com or images.pexels.com.").optional(),
   description: z.string().trim().min(10, "Write a short description (at least 10 characters)").max(600),
   active: z.boolean(),
+  usualLandingTime: z.string().trim().refine((t) => landingTimeProblem(t) === null, "Enter the usual landing time like 06:15.").optional(),
   tags: z.array(tag).max(4),
   cuts: z.array(z.object({
     cut,
@@ -32,6 +34,7 @@ export const receiveStockSchema = z.object({
   grams: z.number().int().min(100, "Enter at least 0.1 kg").max(500_000, "That is more than 500 kg: please check"),
   origin: z.string().trim().max(80).optional(),
   supplier: z.string().trim().max(80).optional(),
+  landedTime: z.string().trim().refine((t) => landingTimeProblem(t) === null, "Enter the landing time like 06:15.").optional(),
 });
 
 export const adjustStockSchema = z.discriminatedUnion("mode", [

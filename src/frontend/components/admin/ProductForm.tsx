@@ -26,6 +26,7 @@ export default function ProductForm({ product }: { product: AdminProductDetail |
   const [imageId, setImageId] = useState<number | null>(product?.imageId ?? null);
   const [imageThumb, setImageThumb] = useState<string | null>(imageSet(product?.imageId, product?.imageUrl)?.thumb ?? null);
   const [active, setActive] = useState(product?.active ?? true);
+  const [landing, setLanding] = useState(product?.usualLandingTime ?? "06:00");
   const [tags, setTags] = useState<TagKey[]>(product?.tags ?? []);
   const [cuts, setCuts] = useState<CutState[]>(
     ALL_CUTS.map((c) => {
@@ -56,7 +57,7 @@ export default function ProductForm({ product }: { product: AdminProductDetail |
     const res = await fetch(editing ? `/api/admin/products/${product!.id}` : "/api/admin/products", {
       method: editing ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, slug: editing ? undefined : slug || undefined, category, description, imageId, active, tags, cuts: payloadCuts }),
+      body: JSON.stringify({ name, slug: editing ? undefined : slug || undefined, category, description, imageId, active, usualLandingTime: landing, tags, cuts: payloadCuts }),
     });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
@@ -78,6 +79,7 @@ export default function ProductForm({ product }: { product: AdminProductDetail |
         </div>
         <div className="field"><label htmlFor="pcat">Category</label>
           <select id="pcat" value={category} onChange={(e) => setCategory(e.target.value as CategoryKey)}>{CATS.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</select></div>
+        <div className="field"><label htmlFor="plt">Usual landing time (IST)</label><input id="plt" type="time" value={landing} onChange={(e) => setLanding(e.target.value)} required aria-describedby="plt-h" style={{ maxWidth: 160 }} /><span id="plt-h" className="hint">When this product's fresh stock usually lands at the store. It is shown on the Today's Catch Board as "landed" and is the starting time when you add stock.</span></div>
         <div className="field"><label htmlFor="pdesc">Description</label><textarea id="pdesc" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={600} required /></div>
         <ImagePicker id="pimg" label="Photo (optional)" thumb={imageThumb} hint="Shown on the product page and in lists. Without one, a drawing is shown. JPEG, PNG or WebP, up to 5 MB." onChange={(id, thumb) => { setImageId(id); setImageThumb(thumb); }} />
         <fieldset style={{ border: 0, padding: 0, margin: "0 0 14px" }}>

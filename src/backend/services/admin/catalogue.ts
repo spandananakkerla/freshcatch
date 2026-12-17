@@ -1,3 +1,4 @@
+import { usualLandingClock } from "@/shared/rules/landing-times";
 import { prisma } from "@/backend/db/client";
 import { audit } from "@/backend/services/admin/audit";
 import { imageExists } from "@/backend/services/images";
@@ -34,7 +35,7 @@ export async function listAdminProducts(): Promise<AdminProductRow[]> {
 
 export async function getAdminProduct(id: number): Promise<AdminProductDetail | null> {
   const p = await prisma.product.findUnique({ where: { id }, include });
-  return p ? { ...toRow(p), description: p.description, imageUrl: p.imageUrl, imageId: p.imageId, tags: p.tags.map((t) => t.tag as TagKey) } : null;
+  return p ? { ...toRow(p), description: p.description, imageUrl: p.imageUrl, imageId: p.imageId, tags: p.tags.map((t) => t.tag as TagKey), usualLandingTime: p.usualLandingTime ?? usualLandingClock(p.slug) } : null;
 }
 
 function check(input: ProductInput) {
@@ -51,7 +52,7 @@ export async function createProduct(input: ProductInput, actor: string): Promise
   if (await prisma.product.findUnique({ where: { slug } })) throw new AdminError("A product with this web address already exists. Change the name or the address.", 409);
   const created = await prisma.product.create({
     data: {
-      slug, name: input.name, category: input.category, description: input.description, imageUrl: input.imageUrl || null, imageId: input.imageId ?? null, imageAlt: input.imageUrl || input.imageId ? input.name : null, active: input.active,
+      slug, name: input.name, category: input.category, description: input.description, imageUrl: input.imageUrl || null, imageId: input.imageId ?? null, imageAlt: input.imageUrl || input.imageId ? input.name : null, active: input.active, usualLandingTime: input.usualLandingTime ?? "06:00",
       tags: { create: input.tags.map((tag) => ({ tag })) },
       cuts: { create: input.cuts.map((c) => ({ cut: c.cut, pricePerKgPaise: c.pricePerKgPaise, yieldPercent: c.yieldPercent, servesPer500gMin: c.servesMin, servesPer500gMax: c.servesMax, active: c.active, imageId: c.imageId ?? null })) },
     },
@@ -71,7 +72,7 @@ export async function updateProduct(id: number, input: ProductInput, actor: stri
   check(input);
   await checkImages(input);
   await prisma.$transaction(async (tx) => {
-    await tx.product.update({ where: { id }, data: { name: input.name, category: input.category, description: input.description, active: input.active, ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl || null } : {}), ...(input.imageId !== undefined ? { imageId: input.imageId, imageAlt: input.imageId || input.imageUrl ? input.name : null } : {}) } });
+    await tx.product.update({ where: { id }, data: { name: input.name, category: input.category, description: input.description, active: input.active, ...(input.usualLandingTime ? { usualLandingTime: input.usualLandingTime } : {}), ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl || null } : {}), ...(input.imageId !== undefined ? { imageId: input.imageId, imageAlt: input.imageId || input.imageUrl ? input.name : null } : {}) } });
     await tx.productTag.deleteMany({ where: { productId: id } });
     if (input.tags.length) await tx.productTag.createMany({ data: input.tags.map((tag) => ({ productId: id, tag })) });
     for (const c of input.cuts) {

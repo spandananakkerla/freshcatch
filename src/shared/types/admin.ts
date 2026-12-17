@@ -9,7 +9,7 @@ export interface AdminContext { stores: AdminStore[]; current: AdminStore | null
 
 export interface AdminCutRow { id: number; cut: CutKey; pricePerKgPaise: number; yieldPercent: number; servesMin: number; servesMax: number; active: boolean; imageId: number | null }
 export interface AdminProductRow { id: number; slug: string; name: string; category: CategoryKey; active: boolean; cuts: AdminCutRow[] }
-export interface AdminProductDetail extends AdminProductRow { description: string; imageUrl: string | null; imageId: number | null; tags: TagKey[] }
+export interface AdminProductDetail extends AdminProductRow { description: string; imageUrl: string | null; imageId: number | null; tags: TagKey[]; usualLandingTime: string }
 
 export interface AdminBatchRow { id: number; origin: string | null; supplier: string | null; landedAt: Date | null; grossReceived: number; onHandG: number; reservedG: number }
 export interface AdminStockRow {
@@ -19,6 +19,8 @@ export interface AdminStockRow {
   onHandG: number;
   reservedG: number;
   freeG: number;
+  usualLandingTime: string; // "HH:MM" IST, set in the product form
+  lastOrigin: string | null; // the origin of this product's latest lot at this store that had one; starts the Add stock form
   tomorrowDemandG: number; // gross grams that orders scheduled for a later day will need
   targetG: number | null; // the store's usual daily target
   batches: AdminBatchRow[];
