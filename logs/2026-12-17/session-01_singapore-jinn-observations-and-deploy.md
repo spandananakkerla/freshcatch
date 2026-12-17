@@ -13,6 +13,8 @@
 6. **Second deploy.** PR #2 merged (Singapore, traces, evals, Jinn fixes, chat settings); live functions confirmed in `sin1`, data confirmed (23 products, 62 FAQs, pictures served).
 7. **Third push (this entry's closing step).** Observations 4 to 10 fixes, the scope rule, the busy card fix, the "Test cards" hint removed from checkout (scheduled for this Thursday), documents updated (D-131).
 
+8. **Verified live (after the third push).** PR #3 merged (merge commit `f2ca298`); the new build is live (the home page carries the slots anchor; functions run in `sin1`). Four Jinn questions asked on production as the demo customer: the mutton options list with its filtered-list card, the slots answer with the FAQ card and the home page slot card, "Recipe of pani puri" kindly declined with no ticket and no cards, "who won the cricket match" declined; replies took 135 to 784 ms.
+
 ## Files created / changed (main ones)
 - New: `scripts/setup-database.mjs`, `vercel.json`, `prisma/run-evals.ts`, `prisma/sync-faqs.ts`, `src/shared/rules/jinn-text.ts`, `jinn-eval-cases.ts`, `jinn-eval.test.ts`, `jinn-cost.ts`, `src/shared/content/policies.ts`, `src/backend/services/admin/chat-traces.ts`, `src/app/admin/chats/page.tsx`, `src/frontend/views/admin/AdminChatsView.tsx`, `src/frontend/views/PolicyView.tsx`, `src/frontend/components/ui/BusyOverlay.tsx`, migration `chat_trace`, `logs/evals/*`.
 - Changed: Jinn (`tools.ts`, `fallback.ts`, `ai.ts`, `chat.ts`), `ChatWidget.tsx`, `SettingsForm.tsx`, `settings.ts` (service and validation), `RecipePanel.tsx`, `HomeView.tsx`, `CheckoutForm.tsx`, `db/client.ts`, `scripts/vercel-build.mjs`, `globals.css`, `seed-data.ts`, the plan, README, future upgrades, decision log, test checklist.
@@ -38,3 +40,10 @@ D-112 order timing; D-113 cancellation and refund FAQs; D-114 customer FAQ and t
 
 ## Open questions and next step
 See "Open items at the end of 2026-12-17" in `DECISION_AUDIT_LOG.md` (O-6 to O-24) and `PLAN.md` section 5d. Due now: demo speed question (O-7), stock board decision (O-6). Reminders: Anthropic key Thursday evening and Friday morning (O-9). Next build step once the owner confirms: criteria work (spend cap, MCP and flows, defend document), then the remaining admin features, demo data and the demo script.
+
+## Later on 2026-12-17: brief check, live tests, public-readiness (D-132 to D-138)
+- Read the Evaluation 1 brief. Found: `CLAUDE.md` missing, repository private, README test list missing. The live clock showed Thursday 17 Dec, so submission closes tomorrow (Fri 18 Dec, 8:00 PM); the demo is Sat 19 Dec, 6 minutes between 2 and 4 PM.
+- Demo speed (O-7) decided: option C, stay at Placed and add prepared demo data (D-132). Plan, 6-minute script and checklist are in a Claude doc: https://claude.ai/artifact/Ttf6ByNvYHD7pRBy7uAW9H. The demo data script and a 7-day revenue panel are not built yet.
+- Wrote `CLAUDE.md` (approved, D-133). Ran about 50 live test cases against production with the seeded accounts and wrote the README test list (D-134, D-135). Data left on live: demo customer orders 2 to 5, one review, one hidden test product.
+- Secret scan of 623 tracked files and all history: no keys or connection strings. Found the admin seed password public and working on live; added `prisma/set-admin-password.ts`, removed the password from the seed and README; the owner changed it on production and the old one now gets 401 (D-136). Co-author line kept (D-137). The owner keeps the Gmail address on a public repo and will make the repo private after the demo (D-138).
+- Not done: demo data script, revenue panel, API key (owner), stock board decision (O-6), the three small Jinn choices (O-20). One brief mismatch to explain or change: stock drops by raw weight (net divided by yield), not the bought weight.

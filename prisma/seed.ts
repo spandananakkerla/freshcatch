@@ -18,8 +18,10 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@freshcatch.test";
 const CUSTOMER_EMAIL = process.env.SEED_CUSTOMER_EMAIL ?? "customer@freshcatch.test";
-// Public demo credentials for fictional accounts. Override with env vars for any shared deployment.
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "FreshCatch-Admin-1";
+// The customer login is a public demo credential for a fictional account. The admin password is never written in code:
+// set SEED_ADMIN_PASSWORD, or a random one is made and printed once at the end of the seed.
+const GENERATED_ADMIN_PASSWORD = !process.env.SEED_ADMIN_PASSWORD;
+const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? `${crypto.randomUUID()}-${crypto.randomUUID().slice(0, 8)}`;
 const CUSTOMER_PASSWORD = process.env.SEED_CUSTOMER_PASSWORD ?? "FreshCatch-Customer-1";
 
 const rupeesToPaise = (r: number) => Math.round(r * 100);
@@ -226,7 +228,8 @@ async function main() {
     users: await prisma.user.count(),
   };
   console.log("Seed complete:", summary);
-  console.log(`Admin: ${ADMIN_EMAIL}  Customer: ${CUSTOMER_EMAIL}  (passwords in prisma/seed.ts, overridable via SEED_* env vars)`);
+  console.log(`Admin: ${ADMIN_EMAIL}  Customer: ${CUSTOMER_EMAIL}  (customer password in README; override with SEED_CUSTOMER_PASSWORD)`);
+  if (GENERATED_ADMIN_PASSWORD) console.log("No SEED_ADMIN_PASSWORD was set, so the admin got a random password that is not shown. Set a known one with: npx tsx prisma/set-admin-password.ts <host start>");
 }
 
 main()

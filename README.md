@@ -14,7 +14,7 @@ Project documents:
 - Phase 2 (accounts and catalogue): sign up and log in, product list with search and filters, product page, location-first store selection ("Use my location" or city / pincode), design A (Forest Ledger) with a theme system (A and B).
 - Phase 5 (admin portal), first slice: dashboard, orders with status control, daily stock in kg with planning for tomorrow, products add and edit, store-scoped access. See D-079.
 - Phase 3 (cart and checkout): cart saved per user, fish cleaning add-on, slots with a per-slot limit, fake payment (card, wallet, netbanking, cash on delivery), atomic stock and slot reservation, order history and order detail, demo daily stock rollover, Today/Tomorrow delivery slots (tomorrow orders plan extra stock), order stages that advance by themselves in demo mode.
-- Deployed (2026-12-14): private GitHub repo, Vercel at https://freshcatch-fawn.vercel.app/, Neon (production and a separate dev database). Production smoke test passed; see `logs/2026-12-14/session-03_deploy-neon-and-production-smoke-test.md`.
+- Deployed (2026-12-14): GitHub repo (private while building, public for the evaluation), Vercel at https://freshcatch-fawn.vercel.app/, Neon (production and a separate dev database). Production smoke test passed; see `logs/2026-12-14/session-03_deploy-neon-and-production-smoke-test.md`.
 - Added 2026-12-16: 8 metro stores with per-city fish sourcing and delivery radius (D-087, D-095), "nearest store" message instead of serving everywhere (D-088), customer cancel with a required reason (D-093), password rules (D-091), 23 products with drawn pictures and a boneless cut for country chicken (D-092, D-096), reviews and ratings with a "Customers say" summary that works without an AI key (D-097, D-098), admin picture upload for products and cuts in three sizes (D-099), product list filtering in the browser (D-099), FAQ, Privacy and Accessibility pages, a printable invoice for every placed order (D-102), a delivery phone number saved with the address (D-106), busy indicators (the swimming fish), form checks before any server call (D-090).
 - Jinn, the support and FAQ assistant (chat button on every page; basic mode without a key, AI mode with one; every answer cites its sources; problems become support tickets; D-104).
 - AI recipe for the chosen cut on every product page (two recipes of up to five steps; hand-written without a key, AI-written and saved with one; D-105).
@@ -81,6 +81,47 @@ Start over with `npm run db:reset` followed by `npm run db:seed`. **Only ever on
 - Production and Preview currently share the live database. Never test destructive things on a Preview deployment.
 - If your router DNS refuses `*.neon.tech` (P1001 on every Prisma command), add a per-domain DNS rule; see `C:\dev-notes\system-changes\` on the owner's machine.
 
+## Test list (run 2026-12-17 on the live site)
+Run against https://freshcatch-fawn.vercel.app/ with the seeded test accounts, by calling the same pages and APIs the buttons call, plus the 85 unit tests locally. The ten main checks come first, including wrong use; the longer table after them lists every other case that was tried.
+
+| # | What was checked | Result |
+|---|---|---|
+| 1 | A logged-out visitor opening Cart, Checkout, Orders or an order page is sent to the login page | Pass |
+| 2 | A logged-out visitor typing `/admin` or `/admin/products` is sent to the login page | Pass |
+| 3 | A logged-in customer typing `/admin`, `/admin/products` or `/admin/stock` is sent back to the home page | Pass |
+| 4 | An admin action (add product, add stock, change order status) is refused: 401 when logged out, 403 for a customer | Pass |
+| 5 | A customer opening or cancelling someone else's order, or its invoice, by number gets "not found" | Pass |
+| 6 | A wrong password is refused; a 3-character password at signup is refused | Pass |
+| 7 | Checkout with an empty cart is blocked and no order is created | Pass |
+| 8 | A card the bank declines (4000 0000 0000 0002) shows a plain message, the cart stays, and no order, stock or slot is taken | Pass |
+| 9 | A shopper buys boneless and curry cut: the order saves the slot, cut, weight, price and phone; the cart empties; stock is reserved and then used on delivery | Pass |
+| 10 | 85 unit tests (weights, cart prices, slot cutoff and full slot, boneless must cost more, cancel rules, passwords, reviews, delivery area, Jinn red-team cases) | Pass (85 of 85) |
+
+### Other cases tried (all live, 2026-12-17)
+| Area | Case | Result |
+|---|---|---|
+| Cart | Weight of 300 g, quantity 0, quantity 999, a cut that does not exist, a body that is not JSON | Refused with a plain message (400 or 404): Pass |
+| Cart | Adding when logged out | 401: Pass |
+| Cart | Same item added twice merges the quantity; changing the quantity and the cleaning add-on updates the price (Rs 30 per pack); another user's cart item cannot be changed | Pass |
+| Price | Country chicken 500 g: curry cut Rs 225, boneless Rs 310 per pack, so boneless costs more; total shows GST and delivery | Pass |
+| Checkout | Pincode of 2 digits, phone of 3 digits, another user's address, a card number that fails the check, an expired card | Each refused with a plain message: Pass |
+| Checkout | A slot that has closed (8 to 10 AM today) | Refused (409): Pass |
+| Checkout | Order below the store's minimum (Rs 199) | Refused: Pass |
+| Checkout | 10 packs of 1 kg when the store has 3 kg | Refused, stock unchanged: Pass |
+| Slot limit | Slot limit set to 1, first order accepted, second refused; limit set back afterwards | Pass |
+| Orders | Order page shows the status timeline, items, GST, payment, slot and address; the tax invoice opens | Pass |
+| Orders | Cancel with no reason, "Other" with no detail, someone else's order, an order already cancelled, an order already delivered | Each refused with a plain message: Pass |
+| Orders | Cancel a placed order for today: the reserved stock comes back | Pass |
+| Admin | Move an order Confirmed, Packing, Packed, Out for delivery, Delivered; stock reserved is then used | Pass |
+| Admin | Add a product (name missing: refused; boneless cheaper than whole: refused); the valid one shows in the store at once, as sold out until stock is added | Pass |
+| Admin | Add stock (50 g and 600 kg refused; 3 kg accepted, product goes in stock); edit a price; hide a product (it leaves the store list and its page) | Pass |
+| Reviews | Before delivery, for a product never bought, or logged out: refused. After delivery: rating 0 and 6 refused, a valid review saved, a second review updates the first, the average and count change | Pass |
+| Jinn | A slots question is answered from the FAQ with the live slots listed | Pass |
+
+Not covered yet: "Use my location" (needs a browser permission prompt), the invoice print preview, the admin image upload form, every AI feature with a real key (they run in their labelled fallback mode until a key is added), screen reader and keyboard testing.
+
+Data left on the live database by these checks: demo customer orders 2 to 5 (one delivered, three cancelled), one review on Country Chicken, one hidden test product (Test Kingfish) with 3 kg of stock.
+
 ## Test cards (for the demo presenter, not shown on the site)
 Card payments are simulated. In the card form use any name, any future expiry (for example 12/30) and any 3 digit CVV:
 - `4111 1111 1111 1111` succeeds.
@@ -90,10 +131,10 @@ Wallets, netbanking and cash on delivery always succeed. The card number is chec
 ## Test accounts (fictional, seeded)
 | Role | Email | Password |
 |---|---|---|
-| Admin | admin@freshcatch.test | FreshCatch-Admin-1 |
 | Customer | customer@freshcatch.test | FreshCatch-Customer-1 |
+| Admin | admin@freshcatch.test | shared privately with the reviewer; it is not in this repository |
 
-Override with `SEED_ADMIN_PASSWORD` and `SEED_CUSTOMER_PASSWORD` before seeding any shared deployment.
+The admin password is never written in code. `npm run db:seed` uses `SEED_ADMIN_PASSWORD` if it is set, otherwise it makes a random one that is not shown. To set a known admin password on any database (it asks twice, typing is hidden, nothing is stored in a file or the shell history): `npx tsx prisma/set-admin-password.ts <start of the host name> [--database <name>]`. Override the customer password with `SEED_CUSTOMER_PASSWORD`.
 
 ## Scripts
 | Script | Purpose |
