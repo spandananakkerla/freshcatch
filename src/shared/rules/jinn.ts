@@ -106,8 +106,14 @@ const STOCK_CLAIM = /(?<!\b(?:what|which|that|items|products)\s)\b(is|are)\b[^.!
  * source, or states a rupee amount, weight, count or order number that the tools did not return. The `detail` says why,
  * so the AI can be asked once to fix it.
  */
-export function validateReply(reply: string, validIds: Set<string>, opts: { toolsReturnedSources: boolean; toolText?: string; userText?: string }): Verdict {
+export function validateReply(reply: string, validIds: Set<string>, opts: { toolsReturnedSources: boolean; toolText?: string; userText?: string; recipe?: boolean }): Verdict {
   if (LEAK.test(reply) || MEDICAL.test(reply)) return { ok: false, reason: "refuse" };
+  if (opts.recipe) {
+    // A recipe built in code from our catalogue or written under strict rules: its quantities and minutes are not tool facts, so only the
+    // safety checks and the source ids apply.
+    const spoof = extractCitations(reply).find((id) => !validIds.has(id));
+    return spoof ? { ok: false, reason: "escalate", detail: `it cites ${spoof}, which no tool returned` } : { ok: true };
+  }
   if (REFUND_PROMISE.test(reply) && !NOT_A_PROMISE.test(reply)) return { ok: false, reason: "escalate", detail: "it promises a refund, credit or replacement, which only the support team can decide" };
   const cited = extractCitations(reply);
   const spoofed = cited.find((id) => !validIds.has(id));

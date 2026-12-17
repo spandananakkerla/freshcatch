@@ -2,6 +2,7 @@ import { TRACKING_MODE } from "@/backend/config";
 import { prisma } from "@/backend/db/client";
 import { aiJinnEnabled, answerWithAI, type AiUsage, type Turn } from "@/backend/services/jinn/ai";
 import { answerWithoutAI, type Answer, type Who } from "@/backend/services/jinn/fallback";
+import { answerRecipe } from "@/backend/services/jinn/recipe-answer";
 import { createTicket, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
 import { rateLimit } from "@/backend/security/rate-limit";
 import { ttlCache } from "@/backend/services/ttl-cache";
@@ -70,7 +71,15 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
   // A very short message the rules do not recognise ("Helllo", "delivry?") is most likely a typo, not off-topic: the AI decides, and
   // politely declines if it really is off-topic. Longer off-topic messages are declined at once, which costs nothing.
   const shortUnclear = intent === "offtopic" && message.split(/\s+/).length <= 3 && aiJinnEnabled();
-  if (intent === "human" && input.user) {
+  // A question about one particular dish gets the recipe itself (the site's, or one the AI writes for FreshCatch products), D-150.
+  let isRecipe = false;
+  if (intent === "recipe") {
+    const r = await answerRecipe(message, lang);
+    if (r) { answer = r; isRecipe = true; if (r.ai) mode = "ai"; }
+  }
+  if (isRecipe) {
+    // already answered
+  } else if (intent === "human" && input.user) {
     // Someone asked for a person: a ticket is made at once and carries the last few turns, so nobody has to repeat themselves (D-153).
     const recent = history.slice(-4).map((h) => `${h.role === "user" ? "Customer" : "Jinn"}: ${h.text.slice(0, 200)}`).join("\n");
     const t = await createTicket(input.user.id, { category: "OTHER", priority: "NORMAL", summary: "Customer asked to speak to a person", details: `Customer message: ${message}${recent ? `\nRecent chat:\n${recent}` : ""}` }, "AGENT_FALLBACK");
@@ -102,7 +111,7 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
   // The checks every reply passes, whichever engine wrote it.
   let valid = new Set(answer.sources.map((x) => x.id));
   let outcome: "ok" | "escalate" | "refuse" = "ok";
-  let verdict = validateReply(answer.reply, valid, { toolsReturnedSources: answer.sources.length > 0, toolText, userText: message });
+  let verdict = validateReply(answer.reply, valid, { toolsReturnedSources: answer.sources.length > 0, toolText, userText: message, recipe: isRecipe });
   if (!verdict.ok && verdict.reason === "escalate" && mode === "ai") {
     // The AI's draft still fails after one retry: the verified basic-mode answer is used instead, not a ticket (D-148).
     answer = await answerWithoutAI(input.user, input.store, message);
