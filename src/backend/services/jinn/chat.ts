@@ -3,11 +3,11 @@ import { prisma } from "@/backend/db/client";
 import { aiJinnEnabled, answerWithAI, type AiUsage, type Turn } from "@/backend/services/jinn/ai";
 import { answerWithoutAI, type Answer, type Who } from "@/backend/services/jinn/fallback";
 import { answerRecipe } from "@/backend/services/jinn/recipe-answer";
-import { createTicket, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
+import { tryCreateTicket, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
 import { rateLimit } from "@/backend/security/rate-limit";
 import { ttlCache } from "@/backend/services/ttl-cache";
 import { detectLang } from "@/shared/rules/jinn-text";
-import { cleanReply, refusalReply, escalateReply, extractCitations, sanitiseMessage, understand, validateReply } from "@/shared/rules/jinn";
+import { cleanReply, refusalReply, escalateReply, extractCitations, sanitiseMessage, ticketLimitReply, understand, validateReply } from "@/shared/rules/jinn";
 
 // One chat turn, start to finish (PLAN section 4): who may chat, how often, what is allowed through, which engine
 // answers, and the checks every reply passes before the customer sees it. Both engines pass the same checks.
@@ -82,8 +82,8 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
   } else if (intent === "human" && input.user) {
     // Someone asked for a person: a ticket is made at once and carries the last few turns, so nobody has to repeat themselves (D-153).
     const recent = history.slice(-4).map((h) => `${h.role === "user" ? "Customer" : "Jinn"}: ${h.text.slice(0, 200)}`).join("\n");
-    const t = await createTicket(input.user.id, { category: "OTHER", priority: "NORMAL", summary: "Customer asked to speak to a person", details: `Customer message: ${message}${recent ? `\nRecent chat:\n${recent}` : ""}` }, "AGENT_FALLBACK");
-    answer = { reply: escalateReply(t.ticketId, lang), sources: t.sources, ticketId: t.ticketId };
+    const t = await tryCreateTicket(input.user.id, { category: "OTHER", priority: "NORMAL", summary: "Customer asked to speak to a person", details: `Customer message: ${message}${recent ? `\nRecent chat:\n${recent}` : ""}` }, "AGENT_FALLBACK");
+    answer = t ? { reply: escalateReply(t.ticketId, lang), sources: t.sources, ticketId: t.ticketId } : { reply: ticketLimitReply(lang), sources: [] };
   } else if (intent !== "injection" && (intent !== "offtopic" || shortUnclear)) {
     // 1. The fast path (D-153): exact questions (greetings, thanks, slots, policies, plain stock and price lookups, the
     //    customer's own order) are answered at once by verified templates. Hindi and Hinglish use it only for the simplest ones.
@@ -126,8 +126,8 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
     outcome = verdict.reason;
     if (verdict.reason === "refuse") answer = { reply: refusalReply(lang), sources: [] };
     else if (input.user) {
-      const t = await createTicket(input.user.id, { category: "UNANSWERED_QUESTION", priority: "NORMAL", summary: message.slice(0, 140), details: message }, mode === "ai" ? "AGENT" : "AGENT_FALLBACK");
-      answer = { reply: escalateReply(t.ticketId, lang), sources: t.sources, ticketId: t.ticketId };
+      const t = await tryCreateTicket(input.user.id, { category: "UNANSWERED_QUESTION", priority: "NORMAL", summary: message.slice(0, 140), details: message }, mode === "ai" ? "AGENT" : "AGENT_FALLBACK");
+      answer = t ? { reply: escalateReply(t.ticketId, lang), sources: t.sources, ticketId: t.ticketId } : { reply: ticketLimitReply(lang), sources: [] };
     } else answer = { reply: escalateReply(null, lang), sources: [] };
   }
 

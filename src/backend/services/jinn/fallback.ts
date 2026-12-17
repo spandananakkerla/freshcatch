@@ -1,5 +1,5 @@
-import { coverage, createTicket, getUserOrders, searchKb, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
-import { escalateReply, loginReply, refusalReply, understand } from "@/shared/rules/jinn";
+import { coverage, getUserOrders, searchKb, tryCreateTicket, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
+import { escalateReply, loginReply, refusalReply, ticketLimitReply, understand } from "@/shared/rules/jinn";
 import { detectLang, jinnText, type Lang } from "@/shared/rules/jinn-text";
 
 // Jinn without an AI key (D-020, D-104, D-115): the customer's words (English, Hindi or Hinglish) are matched to what they
@@ -115,7 +115,8 @@ ${t.stockTail}${store ? "" : t.stockNoLocation}`, sources: r.sources };
 
     case "complaint": {
       if (!user) return { reply: `${t.complaintSorry} ${loginReply(lang)}`, sources: [] };
-      const tk = await createTicket(user.id, { category: u.priority === "HIGH" ? "QUALITY" : "ORDER_ISSUE", priority: u.priority, summary: message.slice(0, 140), details: message, order_id: u.orderId }, "AGENT_FALLBACK");
+      const tk = await tryCreateTicket(user.id, { category: u.priority === "HIGH" ? "QUALITY" : "ORDER_ISSUE", priority: u.priority, summary: message.slice(0, 140), details: message, order_id: u.orderId }, "AGENT_FALLBACK");
+      if (!tk) return { reply: ticketLimitReply(lang), sources: [] };
       return { reply: t.complaint(u.orderId, tk.ticketId, u.priority === "HIGH"), sources: tk.sources, ticketId: tk.ticketId };
     }
 
@@ -129,6 +130,7 @@ ${t.stockTail}${store ? "" : t.stockNoLocation}`, sources: r.sources };
 async function notSure(user: Who | null, message: string, lang: Lang, noTicket = false): Promise<Answer> {
   if (noTicket) return { reply: "", sources: [], unsure: true };
   if (!user) return { reply: escalateReply(null, lang), sources: [] };
-  const t = await createTicket(user.id, { category: "UNANSWERED_QUESTION", priority: "NORMAL", summary: message.slice(0, 140), details: message }, "AGENT_FALLBACK");
+  const t = await tryCreateTicket(user.id, { category: "UNANSWERED_QUESTION", priority: "NORMAL", summary: message.slice(0, 140), details: message }, "AGENT_FALLBACK");
+  if (!t) return { reply: ticketLimitReply(lang), sources: [] };
   return { reply: escalateReply(t.ticketId, lang), sources: t.sources, ticketId: t.ticketId };
 }

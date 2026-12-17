@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { aiAllowed, noteAiFailure, recordAiUsage } from "@/backend/services/ai-budget";
 import type { Answer, Who } from "@/backend/services/jinn/fallback";
-import { createTicket, getUserOrders, searchKb, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
+import { getUserOrders, searchKb, tryCreateTicket, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
 import { JINN_NAME } from "@/shared/rules/jinn";
 import { LANGUAGE_RULE } from "@/shared/rules/jinn-text";
 
@@ -127,7 +127,7 @@ export async function answerWithAI(user: Who | null, store: StoreCtx | null, his
         try {
           if (block.name === "search_website_kb") out = await searchKb(store, input as never);
           else if (block.name === "get_user_orders" && user) out = await getUserOrders(user.id, input as never); // the user id is ours, never the model's
-          else if (block.name === "create_support_ticket" && user) { const t = await createTicket(user.id, input as never, "AGENT"); ticketId = t.ticketId; out = t; }
+          else if (block.name === "create_support_ticket" && user) { const t = await tryCreateTicket(user.id, input as never, "AGENT"); if (t) { ticketId = t.ticketId; out = t; } else out = { text: "The customer has reached today's ticket limit, so no new ticket was made. Tell them kindly that the support team is already working on their earlier tickets and they can add details there.", sources: [] }; }
           else out = { text: "That tool is not available to this visitor.", sources: [] };
         } catch {
           out = { text: "That lookup failed. Tell the customer you could not check it right now and offer a support ticket.", sources: [] };

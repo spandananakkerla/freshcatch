@@ -159,3 +159,11 @@ const isOwnUrl = (u: string) => /^https?:\/\/([a-z0-9-]+\.)*freshcatch[a-z0-9-]*
 export const refusalReply = (lang: Lang = "en") => jinnText(lang).refusal;
 export const escalateReply = (ticketNo: number | null, lang: Lang = "en") => jinnText(lang).escalate(ticketNo);
 export const loginReply = (lang: Lang = "en") => jinnText(lang).login;
+
+/** What a customer is told when they have used today's ticket allowance (D-162). */
+export const ticketLimitReply = (lang: Lang = "en"): string =>
+  lang === "hi"
+    ? "आज के लिए टिकट की सीमा पूरी हो चुकी है। हमारी सपोर्ट टीम आपके पिछले टिकट पर काम कर रही है, और आप वहाँ और जानकारी जोड़ सकते हैं।"
+    : lang === "hinglish"
+      ? "Aaj ke liye ticket ki limit poori ho chuki hai. Hamari support team aapke pichhle tickets par kaam kar rahi hai, aur aap wahan aur details jod sakte hain."
+      : "You have reached today's limit for new tickets. Our support team is already working on your earlier tickets, and you can add details there.";
