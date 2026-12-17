@@ -32,7 +32,13 @@ export default function ReviewForm({ slug, existing, onSaved, onCancel }: { slug
       const res = await fetch(`/api/products/${slug}/reviews`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rating, text }) }).catch(() => null);
       const data = await res?.json().catch(() => ({}));
       if (!res || !res.ok) setMsg({ text: data?.error ?? "We could not save your review. Please check your connection and try again.", error: true });
-      else { setSending(false); onSaved?.({ rating, text: text.trim() }); router.refresh(); return; }
+      else {
+        setSending(false); onSaved?.({ rating, text: text.trim() }); router.refresh();
+        // The "Customers say" summary is rebuilt right after the review is saved: the plain version at once, the AI-written one a few seconds
+        // later. Look again a few times, so the new summary appears on its own without a manual reload (D-178).
+        for (const ms of [3000, 6000, 10000, 15000]) setTimeout(() => router.refresh(), ms);
+        return;
+      }
       setSending(false);
       router.refresh();
     });
