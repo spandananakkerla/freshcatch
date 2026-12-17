@@ -61,6 +61,9 @@ export async function noteAiFailure(e: unknown): Promise<void> {
   } catch { /* nothing more to do */ }
 }
 
+/** Makes a changed setting (switch or cap) count at once instead of after the short cache. */
+export const forgetAiBudget = () => state.clear();
+
 /** Today's estimated AI spend in US dollars and the cap, for the admin pages. */
 export async function aiSpendToday(): Promise<{ spentUsd: number; capUsd: number; paused: boolean; enabled: boolean }> {
   const s = await state.get();

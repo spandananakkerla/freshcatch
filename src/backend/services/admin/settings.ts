@@ -4,6 +4,7 @@ import { audit } from "@/backend/services/admin/audit";
 import { AdminError } from "@/backend/services/admin/catalogue";
 import { getCleaningFeePaise } from "@/backend/services/cart";
 import { forgetGstRates, getGstRates } from "@/backend/services/gst";
+import { aiSpendToday, forgetAiBudget } from "@/backend/services/ai-budget";
 import { forgetChatSettings } from "@/backend/services/jinn/chat";
 import { forgetGlobalSlotCapacity, getGlobalSlotCapacity } from "@/backend/services/slot-capacity";
 import { forgetStoreList } from "@/backend/services/store";
@@ -15,18 +16,19 @@ import type { AdminSettings } from "@/shared/types/admin";
 
 /** The settings of the store the admin is working in, plus the global ones that apply to every store. */
 export async function getSettings(storeId: number): Promise<AdminSettings> {
-  const [store, global, cleaning, gst, chatRows] = await Promise.all([
+  const [store, global, cleaning, gst, chatRows, ai] = await Promise.all([
     prisma.darkStore.findUniqueOrThrow({ where: { id: storeId }, include: { slotTemplates: { orderBy: { startTime: "asc" } } } }),
     getGlobalSlotCapacity(),
     getCleaningFeePaise(),
     getGstRates(),
     prisma.appSetting.findMany({ where: { key: { startsWith: "chat_" } } }),
+    aiSpendToday(),
   ]);
   const chat = Object.fromEntries(chatRows.map((r) => [r.key, r.value])) as Record<string, unknown>;
   const rateMode = TRACKING_MODE === "demo" ? "demo" : "live";
   const rate = (k: string, d: number) => (typeof chat[`chat_${rateMode === "demo" ? "demo_" : ""}rate_${k}`] === "number" ? (chat[`chat_${rateMode === "demo" ? "demo_" : ""}rate_${k}`] as number) : d);
   return {
-    jinn: { enabled: chat.chat_enabled !== false, guestAccess: chat.chat_guest_access === true, perMin: rate("per_min", rateMode === "demo" ? 20 : 10), perDay: rate("per_day", rateMode === "demo" ? 300 : 100), rateMode },
+    jinn: { enabled: chat.chat_enabled !== false, guestAccess: chat.chat_guest_access === true, perMin: rate("per_min", rateMode === "demo" ? 20 : 10), perDay: rate("per_day", rateMode === "demo" ? 300 : 100), rateMode, aiEnabled: ai.enabled, aiDailyCapUsd: ai.capUsd, aiSpentTodayUsd: ai.spentUsd, aiPaused: ai.paused },
     global: { slotCapacity: global, cleaningFeePaise: cleaning, gstItemsPercent: gst.itemsPercent, gstFeesPercent: gst.feesPercent },
     store: { id: store.id, name: store.name, openTime: store.openTime, closeTime: store.closeTime, slotCapacity: store.slotCapacity, deliveryFeePaise: store.deliveryFeePaise, minOrderPaise: store.minOrderPaise, serviceRadiusKm: store.serviceRadiusKm, gstin: store.gstin },
     slots: store.slotTemplates.map((t) => ({ id: t.id, start: t.startTime, end: t.endTime, label: slotLabel(t.startTime, t.endTime), cutoffMinutes: t.cutoffMinutes, capacity: t.capacity, active: t.active })),
@@ -56,6 +58,8 @@ export async function saveSettings(storeId: number, input: SettingsInput, actor:
       for (const [key, value] of [["chat_enabled", input.jinn.enabled], ["chat_guest_access", input.jinn.guestAccess], [`${pre}per_min`, input.jinn.perMin], [`${pre}per_day`, input.jinn.perDay]] as const) {
         await tx.appSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
       }
+      if (input.jinn.aiEnabled !== undefined) await tx.appSetting.upsert({ where: { key: "ai_enabled" }, update: { value: input.jinn.aiEnabled }, create: { key: "ai_enabled", value: input.jinn.aiEnabled } });
+      if (input.jinn.aiDailyCapUsd !== undefined) await tx.appSetting.upsert({ where: { key: "ai_daily_cap_usd" }, update: { value: input.jinn.aiDailyCapUsd }, create: { key: "ai_daily_cap_usd", value: input.jinn.aiDailyCapUsd } });
     }
     if (input.store) await tx.darkStore.update({ where: { id: storeId }, data: { gstin: input.store.gstin ? input.store.gstin.trim().toUpperCase() : null, slotCapacity: input.store.slotCapacity, deliveryFeePaise: input.store.deliveryFeePaise, minOrderPaise: input.store.minOrderPaise, serviceRadiusKm: input.store.serviceRadiusKm } });
     for (const s of input.slots ?? []) await tx.slotTemplate.update({ where: { id: s.id }, data: { capacity: s.capacity, cutoffMinutes: s.cutoffMinutes, ...(s.active === undefined ? {} : { active: s.active }) } });
@@ -91,4 +95,5 @@ export async function saveSettings(storeId: number, input: SettingsInput, actor:
   forgetGlobalSlotCapacity();
   forgetGstRates();
   forgetChatSettings();
+  forgetAiBudget();
 }

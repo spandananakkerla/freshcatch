@@ -23,6 +23,8 @@ export default function SettingsForm({ settings }: { settings: AdminSettings }) 
   const [jGuest, setJGuest] = useState(settings.jinn.guestAccess);
   const [jMin, setJMin] = useState(String(settings.jinn.perMin));
   const [jDay, setJDay] = useState(String(settings.jinn.perDay));
+  const [aiOn, setAiOn] = useState(settings.jinn.aiEnabled);
+  const [aiCap, setAiCap] = useState(String(settings.jinn.aiDailyCapUsd));
   const [gstin, setGstin] = useState(settings.store.gstin ?? "");
   const [sCap, setSCap] = useState(settings.store.slotCapacity === null ? "" : String(settings.store.slotCapacity));
   const [fee, setFee] = useState(rs(settings.store.deliveryFeePaise));
@@ -54,6 +56,7 @@ export default function SettingsForm({ settings }: { settings: AdminSettings }) 
     for (const [name, v] of [["Cleaning fee", clean], ["Delivery fee", fee], ["Minimum order", min]] as const) if (rupeesToPaise(v) === null) return `${name}: enter an amount in rupees.`;
     for (const [name, v] of [["GST on food items", gstItems], ["GST on fees", gstFees]] as const) if (!(Number(v) >= 0 && Number(v) <= 40) || v.trim() === "") return `${name}: enter a percentage from 0 to 40.`;
     for (const [name, v, max] of [["Jinn messages per minute", jMin, 100], ["Jinn messages per day", jDay, 5000]] as const) if (!/^\d+$/.test(v) || Number(v) < 1 || Number(v) > max) return `${name}: enter a whole number from 1 to ${max}.`;
+    if (aiCap.trim() === "" || !(Number(aiCap) >= 0 && Number(aiCap) <= 50)) return "Daily AI spend cap: enter US dollars from 0 to 50.";
     if (gstin.trim() !== "") { const gp = gstinProblem(gstin); if (gp) return `GSTIN: ${gp}`; }
     const r = Number(radius);
     if (!(r >= 1 && r <= 200)) return "Delivery radius: enter km from 1 to 200.";
@@ -75,7 +78,7 @@ export default function SettingsForm({ settings }: { settings: AdminSettings }) 
         body: JSON.stringify({
           global: { slotCapacity: globalNum, cleaningFeePaise: rupeesToPaise(clean), gstItemsPercent: Number(gstItems), gstFeesPercent: Number(gstFees) },
           store: { gstin: gstin.trim() === "" ? null : gstin.trim().toUpperCase(), slotCapacity: num(sCap), deliveryFeePaise: rupeesToPaise(fee), minOrderPaise: rupeesToPaise(min), serviceRadiusKm: Number(radius) },
-          jinn: { enabled: jOn, guestAccess: jGuest, perMin: Number(jMin), perDay: Number(jDay) },
+          jinn: { enabled: jOn, guestAccess: jGuest, perMin: Number(jMin), perDay: Number(jDay), aiEnabled: aiOn, aiDailyCapUsd: Number(aiCap) },
           slots: slots.map((s) => ({ id: s.id, capacity: num(s.cap), cutoffMinutes: Number(s.cutoff), active: s.active })),
         }),
       }).catch(() => null);
@@ -130,6 +133,8 @@ export default function SettingsForm({ settings }: { settings: AdminSettings }) 
           <div className="field chkrow"><label><input type="checkbox" checked={jGuest} onChange={(e) => setJGuest(e.target.checked)} disabled={!jOn} /> Let visitors who are not logged in use Jinn</label><span className="hint">Off is safer: visitors cannot get orders or tickets, and every message costs money.</span></div>
           <div className="field"><label htmlFor="j-min">Messages allowed per person per minute</label><input id="j-min" inputMode="numeric" value={jMin} onChange={(e) => setJMin(e.target.value)} /></div>
           <div className="field"><label htmlFor="j-day">Messages allowed per person per day</label><input id="j-day" inputMode="numeric" value={jDay} onChange={(e) => setJDay(e.target.value)} /></div>
+          <div className="field chkrow"><label><input type="checkbox" checked={aiOn} onChange={(e) => setAiOn(e.target.checked)} /> Use the AI (Jinn, recipes, review summaries)</label><span className="hint">Off means Jinn answers in basic mode, recipes are the hand-written ones and summaries are rule-based. Nothing is sent to the AI.</span></div>
+          <div className="field"><label htmlFor="ai-cap">Daily AI spend cap (US dollars)</label><input id="ai-cap" inputMode="decimal" value={aiCap} onChange={(e) => setAiCap(e.target.value)} /><span className="hint">Today: about ${settings.jinn.aiSpentTodayUsd.toFixed(3)} of ${settings.jinn.aiDailyCapUsd.toFixed(2)} used{settings.jinn.aiPaused ? ". The AI is paused after a billing or key error and comes back by itself." : "."} When the cap is reached the same fallbacks are used.</span></div>
         </div>
       </section>
 
