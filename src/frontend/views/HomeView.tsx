@@ -5,6 +5,7 @@ import LocationRequired from "@/frontend/components/layout/LocationRequired";
 import CookingBox from "@/frontend/components/product/CookingBox";
 import ProductIcon, { kindForCategory } from "@/frontend/components/ui/ProductIcon";
 import { CATEGORY_LABELS, TAG_LABELS, type CategoryKey, type TagKey } from "@/shared/labels";
+import type { HomeCategory } from "@/shared/types/categories";
 import type { ProductView } from "@/shared/types/catalogue";
 import type { SlotDays } from "@/shared/types/slots";
 
@@ -19,9 +20,10 @@ interface Props {
   selectedCategory: CategoryKey | null;
   dbDown: boolean;
   loggedIn: boolean;
+  categories: HomeCategory[];
 }
 
-export default function HomeView({ storeName, slots, products, selectedCategory: cat, dbDown, loggedIn }: Props) {
+export default function HomeView({ storeName, slots, products, selectedCategory: cat, dbDown, loggedIn, categories }: Props) {
   const board = (cat ? products.filter((p) => p.category === cat) : products).slice(0, 8);
   const inStock = (c: CategoryKey) => products.filter((p) => p.category === c && p.stockState !== "SOLD_OUT").length;
   const total = (c: CategoryKey) => products.filter((p) => p.category === c).length;
@@ -120,12 +122,13 @@ export default function HomeView({ storeName, slots, products, selectedCategory:
         <section className="sec" aria-labelledby="cats-title">
           <h2 id="cats-title">Shop by category</h2>
           <ul className="cats4">
-            {CATS.map((c) => (
-              <li key={c}>
-                <Link href={`/products?category=${c}`} className="card cat4">
-                  <div className="pic"><ProductIcon kind={kindForCategory(c)} mode="fill" size={64} /></div>
-                  <h3>{CATEGORY_LABELS[c]}</h3>
-                  <p>{dbDown ? "Browse" : storeName ? `${total(c)} items · ${inStock(c)} in stock` : "Set location to see stock"}</p>
+            {(categories.length ? categories : CATS.map((key) => ({ key, label: CATEGORY_LABELS[key], blurb: null, images: null }))).map((cat) => (
+              <li key={cat.key}>
+                <Link href={`/products?category=${cat.key}`} className="card cat4">
+                  <div className="pic">{cat.images ? <img src={cat.images.medium} alt="" loading="lazy" /> : <ProductIcon kind={kindForCategory(cat.key)} mode="fill" size={64} />}</div>
+                  <h3>{cat.label}</h3>
+                  {cat.blurb && <p className="muted" style={{ margin: "0 0 2px" }}>{cat.blurb}</p>}
+                  <p>{dbDown ? "Browse" : storeName ? `${total(cat.key)} items · ${inStock(cat.key)} in stock` : "Set location to see stock"}</p>
                 </Link>
               </li>
             ))}
