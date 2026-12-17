@@ -9,7 +9,7 @@ import { grossForNetG, maxNetFromGross } from "@/shared/rules/weights";
 
 
 
-interface StoreForStock {
+export interface StoreForStock {
   id: number;
   dailyStockTemplate: unknown;
 }

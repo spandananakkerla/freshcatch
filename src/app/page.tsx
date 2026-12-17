@@ -1,4 +1,5 @@
 import HomeView from "@/frontend/views/HomeView";
+import { getCurrentUser } from "@/backend/auth/session";
 import { listProducts } from "@/backend/services/catalogue";
 import { getSlotDays } from "@/backend/services/slots";
 import { getStoreChoice } from "@/backend/services/store";
@@ -24,5 +25,5 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   } catch {
     dbDown = true;
   }
-  return <HomeView storeName={storeName} slots={slots} products={products} selectedCategory={category} dbDown={dbDown} />;
+  return <HomeView storeName={storeName} slots={slots} products={products} selectedCategory={category} dbDown={dbDown} loggedIn={Boolean(await getCurrentUser())} />;
 }

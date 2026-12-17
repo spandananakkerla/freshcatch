@@ -2,6 +2,7 @@ import Link from "next/link";
 import BoardRow, { BoardHead } from "@/frontend/components/ui/BoardRow";
 import OpenLocationButton from "@/frontend/components/layout/OpenLocationButton";
 import LocationRequired from "@/frontend/components/layout/LocationRequired";
+import CookingBox from "@/frontend/components/product/CookingBox";
 import ProductIcon, { kindForCategory } from "@/frontend/components/ui/ProductIcon";
 import { CATEGORY_LABELS, TAG_LABELS, type CategoryKey, type TagKey } from "@/shared/labels";
 import type { ProductView } from "@/shared/types/catalogue";
@@ -17,9 +18,10 @@ interface Props {
   products: ProductView[];
   selectedCategory: CategoryKey | null;
   dbDown: boolean;
+  loggedIn: boolean;
 }
 
-export default function HomeView({ storeName, slots, products, selectedCategory: cat, dbDown }: Props) {
+export default function HomeView({ storeName, slots, products, selectedCategory: cat, dbDown, loggedIn }: Props) {
   const board = (cat ? products.filter((p) => p.category === cat) : products).slice(0, 8);
   const inStock = (c: CategoryKey) => products.filter((p) => p.category === c && p.stockState !== "SOLD_OUT").length;
   const total = (c: CategoryKey) => products.filter((p) => p.category === c).length;
@@ -80,6 +82,8 @@ export default function HomeView({ storeName, slots, products, selectedCategory:
         ) : !storeName ? (
           <div id="board"><LocationRequired title="Today's Catch Board" text="What landed this morning and how much is left depends on your area. Set your location to see it." /></div>
         ) : (
+          <>
+          <CookingBox loggedIn={loggedIn} />
           <section id="board" aria-labelledby="board-title">
             <div className="sechead">
               <div>
@@ -104,6 +108,7 @@ export default function HomeView({ storeName, slots, products, selectedCategory:
             )}
             <p style={{ marginTop: 14 }}><Link href="/products" className="btn out">See all products</Link></p>
           </section>
+          </>
         )}
 
         <ul className="trust" aria-label="Why you can trust FreshCatch">
