@@ -1,17 +1,13 @@
 import { TRACKING_MODE } from "@/backend/config";
 import { prisma } from "@/backend/db/client";
 import { allocateScheduledOrders, scheduledDemand } from "@/backend/services/stock";
-import { STORE_TIME_ZONE, istToday } from "@/shared/rules/time";
+import { usualLandingClock } from "@/shared/rules/landing-times";
+import { istToday } from "@/shared/rules/time";
 
 // Demo mode only (D-041, D-042). In live mode stock is entered by the store's admin each day, never created here.
 // Once per store per day: write off yesterday's unsold stock and create today's fresh batches from the store's daily target.
 
 const doneToday = new Map<number, string>(); // storeId -> date already handled by this server process
-
-function istClock(d: Date): string {
-  const p = new Intl.DateTimeFormat("en-GB", { timeZone: STORE_TIME_ZONE, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d);
-  return `${p.find((x) => x.type === "hour")?.value ?? "06"}:${p.find((x) => x.type === "minute")?.value ?? "00"}`.replace(/^24:/, "00:");
-}
 
 export async function ensureTodayStock(store: { id: number; dailyStockTemplate: unknown }): Promise<void> {
   if (TRACKING_MODE !== "demo") return;
@@ -50,9 +46,10 @@ export async function ensureTodayStock(store: { id: number; dailyStockTemplate: 
           const base = template[p.slug];
           if (!base || base <= 0) continue;
           const grams = base + (demand.get(p.id) ?? 0);
-          // Keep each product's origin and usual landing time of day from its latest earlier batch.
+          // Keep each product's origin from its latest earlier batch. The landing time of day is the product's own usual one, never copied from
+          // yesterday: a first visit before the usual time makes today's stock land "now", and copying that would repeat it every day (D-176).
           const prev = await tx.batch.findFirst({ where: { darkStoreId: store.id, productId: p.id, receivedOn: { lt: today } }, orderBy: { receivedOn: "desc" } });
-          const clock = prev?.landedAt ? istClock(prev.landedAt) : "06:00";
+          const clock = usualLandingClock(p.slug);
           let landedAt = new Date(`${dayKey}T${clock}:00+05:30`);
           if (landedAt > now) landedAt = now; // it cannot have landed in the future
           const batch = await tx.batch.create({
