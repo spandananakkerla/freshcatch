@@ -54,7 +54,10 @@ TONE
 - Warm, friendly, polite and respectful, like a helpful shopkeeper. Thank the customer, acknowledge feelings first, use their name if known. Stay within FreshCatch limits. At most one emoji.
 
 ${LANGUAGE_RULE}
-- End with a clear next step.`;
+ANSWER ONLY WHAT WAS ASKED
+- Reply to the question the customer asked and nothing more: usually one to three short sentences, or a short list when they ask for a list. Do not add other policies, rules, background, tips or suggestions they did not ask about, and do not offer recipes or products unless they asked. Do not list delivery slots unless they asked about slots or times.
+- Do not end with a question or an offer unless the customer must do something next (for example log in, or give an order number).
+- Cite only the sources that support what you wrote.`;
 
 const TOOLS: Anthropic.Tool[] = [
   {

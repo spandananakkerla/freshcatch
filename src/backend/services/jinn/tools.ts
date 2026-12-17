@@ -38,7 +38,7 @@ export function coverage(query: string, answerText: string): number {
 }
 
 async function searchFaq(query: string, limit: number): Promise<{ text: string; src: SourceItem; score: number }[]> {
-  const toks = tokens(query);
+  const toks = tokens(/next day/i.test(query) ? `${query} tomorrow` : query); // "next day" means tomorrow
   if (toks.length === 0) return [];
   const rows = await prisma.faqItem.findMany({ where: { published: true } });
   return rows

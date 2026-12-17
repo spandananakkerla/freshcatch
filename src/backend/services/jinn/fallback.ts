@@ -110,7 +110,7 @@ ${t.stockTail}${store ? "" : t.stockNoLocation}`, sources: r.sources };
       const body = ranked[0].block.replace(/^\[[A-Z]+-\d+\] /, "");
       const top = hits[0].id.startsWith("FAQ-") ? body.slice(body.indexOf("\n") + 1) : body; // an FAQ answer without its question line
       const id = hits[0].id;
-      return { reply: `${top} [${id}]${hits[1] ? `\n${t.alsoLike} ${hits[1].title} [${hits[1].id}]` : ""}`, sources: hits.slice(0, 2) };
+      return { reply: `${top} [${id}]`, sources: hits.slice(0, 1) }; // only what was asked: no "you may also like" (D-157)
     }
 
     case "complaint": {

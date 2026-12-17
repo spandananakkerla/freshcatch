@@ -75,3 +75,11 @@ test("replies never carry HTML or links that are not FreshCatch's own", () => {
 test("greetings with typos or stretched letters are still greetings", () => {
   for (const m of ["Helllo", "hii", "heyyy", "helo", "HELLO!!", "hellooo"]) assert.equal(understand(m).intent, "greeting", m);
 });
+
+test("only answer what was asked: a slot list is rejected unless the customer asked about slots or times", () => {
+  const list = "Yes. Tomorrow's slots: 8-10 AM (8 places left), 10 AM-12 PM (7 places left), 12-2 PM (9 places left) [SLT-2].";
+  const withUser = (userText: string) => validateReply(list, ids, { toolsReturnedSources: true, toolText: "[SLT-2] 8-10 AM: 8 places left; 10 AM-12 PM: 7 places left; 12-2 PM: 9 places left", userText });
+  assert.equal(withUser("Can I order for the next day?").ok, false);
+  assert.equal(withUser("Which delivery slots are open tomorrow?").ok, true);
+  assert.equal(withUser("what time can you deliver").ok, true);
+});

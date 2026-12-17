@@ -432,7 +432,6 @@ export const faqs: SeedFaq[] = [
   { category: "Payments", question: "Which payment methods can I use?", answer: "Cards, digital wallets (such as GPay, PhonePe, Paytm and BHIM), net banking and cash on delivery." },
   { category: "Payments", question: "Is my card number stored?", answer: "No. We never store your full card number. We keep only the last four digits, so you can recognise the payment on your order." },
   { category: "Payments", question: "What happens if my payment fails?", answer: "Your reserved items and delivery slot are released, and you can try again with the same or a different method." },
-  { category: "Payments", question: "Why does the Pay button keep working after I click it?", answer: "It stays busy until your order page opens, so you never pay twice by accident. If something goes wrong you will see a clear message and can try again." },
   { category: "Payments", question: "How does cash on delivery work?", answer: "You place the order without paying online and pay the delivery partner when your order arrives. Please keep the exact amount ready." },
 
   // Orders and tracking

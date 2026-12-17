@@ -50,6 +50,8 @@ export function understand(message: string): Understood {
   if (FOOD_SAFETY.test(m)) return { intent: "complaint", orderId, priority: "HIGH" };
   if (COMPLAINT.test(m) && (ORDER.test(m) || /\b(fish|chicken|mutton|prawn|meat|pack|delivery|order|item)\b/i.test(m))) return { intent: "complaint", orderId, priority: "NORMAL" };
   if ((POLICY_Q.test(m) || CHANGE_Q.test(m)) && !/#\s?\d+/.test(m)) return { intent: "faq", priority: "LOW" };
+  // "Can I order for tomorrow?" is a policy question with a ready FAQ answer, not a request for the slot list.
+  if (/\b(order|ordering|place)\b[^.?!]*\b(tomorrow|next day|later date)\b|\b(tomorrow|next day)\b[^.?!]*\b(order|ordering)\b/i.test(m) && !/#\s?\d+/.test(m) && !SLOTS.test(m)) return { intent: "faq", priority: "LOW" };
   if (HUMAN.test(m)) return { intent: "human", orderId, priority: "NORMAL" };
   if (POLICY.test(m)) return { intent: "policy", priority: "LOW" };
   if (SLOTS.test(m) && !/\b(my order|#\s?\d+)\b/i.test(m)) return { intent: "slots", priority: "LOW" };
@@ -112,6 +114,12 @@ export function validateReply(reply: string, validIds: Set<string>, opts: { tool
   if (spoofed) return { ok: false, reason: "escalate", detail: `it cites ${spoofed}, which no tool returned` };
   if (ORDER_STATUS_CLAIM.test(reply) && !cited.some((id) => id.startsWith("ORD-"))) return { ok: false, reason: "escalate", detail: "it states an order status without an [ORD-n] source from the orders tool" };
   if (STOCK_CLAIM.test(reply) && !cited.some((id) => id.startsWith("PRD-") || id.startsWith("CAT-"))) return { ok: false, reason: "escalate", detail: "it states stock without a [PRD-n] or [CAT-X] source from the search tool" };
+  // Only answer what was asked (D-157): a list of delivery slots is for someone who asked about slots or times.
+  if (opts.userText !== undefined) {
+    const listsSlots = (reply.match(/\d{1,2}(?:\s?[AP]M)?\s?[–-]\s?\d{1,2}\s?[AP]M/gi) ?? []).length >= 3;
+    const askedSlots = /(slots?|timings?|what time|which time|delivery times?|time window|windows?|places left|schedule)/i.test(opts.userText);
+    if (listsSlots && !askedSlots) return { ok: false, reason: "escalate", detail: "it lists delivery slots, but the customer did not ask about slots; answer only the question asked" };
+  }
   const asked = new Set(figuresIn(opts.userText ?? "")); // a number the customer typed may be repeated back ("I could not find order #99")
   const figures = figuresIn(reply).filter((f) => !ALWAYS_OK.has(f) && !asked.has(f));
   if (figures.length > 0) {
