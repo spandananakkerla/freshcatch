@@ -14,3 +14,6 @@ photos-inbox/*
 # Owner-only notes, not pushed (2026-12-16)
 design/technology-choices.md
 NEXT_SESSION_PROMPT.md
+
+# The presenter's own notes: never committed
+private/
