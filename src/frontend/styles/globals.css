@@ -250,3 +250,5 @@ table.t caption{text-align:left;padding:14px 14px 4px;font-weight:700;font-size:
 .in2 input:focus-visible{outline:none;box-shadow:none}.in2:focus-within{outline:3px solid #000;outline-offset:2px;box-shadow:0 0 0 6px #ffd400}.in2 input{font-size:16px;color:#222}.in2 .btn{white-space:nowrap}.trust{margin-top:-6px;margin-bottom:22px}
 /* real photos on the category cards (D-174) */
 .cat4 .pic{height:140px;overflow:hidden}.cat4 .pic img{width:100%;height:100%;object-fit:cover;display:block}
+/* the slot panel title is a level-2 heading (D-175); same look as before */
+.slotpanel h2{font:700 30px var(--hand);color:var(--ca);margin-bottom:6px}
