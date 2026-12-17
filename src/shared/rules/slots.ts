@@ -23,3 +23,21 @@ export function slotStatus(args: { nowMin: number; startMin: number; cutoffMin: 
   if (args.booked >= args.capacity) return "FULL";
   return "OPEN";
 }
+
+const HHMM = /^([01]\d|2[0-3]):(00|30)$/;
+
+/**
+ * Why a new delivery slot cannot be added, in plain words, or null. Slots start and end on the hour or half hour, last
+ * between 1 and 4 hours, stay inside the store's opening hours and never overlap another slot of the same store.
+ */
+export function newSlotProblem(slot: { start: string; end: string }, store: { open: string; close: string }, existing: { start: string; end: string }[]): string | null {
+  if (!HHMM.test(slot.start) || !HHMM.test(slot.end)) return "Choose a start and an end time on the hour or half hour.";
+  const s = toMinutes(slot.start), e = toMinutes(slot.end);
+  if (e <= s) return "The slot must end after it starts.";
+  if (e - s < 60) return "A slot must last at least 1 hour.";
+  if (e - s > 240) return "A slot can last at most 4 hours.";
+  if (s < toMinutes(store.open) || e > toMinutes(store.close)) return `The slot must fall inside the store's opening hours (${slotLabel(store.open, store.close)}).`;
+  const clash = existing.find((x) => s < toMinutes(x.end) && toMinutes(x.start) < e);
+  if (clash) return `It overlaps the ${slotLabel(clash.start, clash.end)} slot.`;
+  return null;
+}

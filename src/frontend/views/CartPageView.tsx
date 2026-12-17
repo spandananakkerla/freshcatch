@@ -35,6 +35,7 @@ export default function CartPageView({ cart, storeName }: { cart: CartView; stor
               <>
                 {t.shortfallPaise > 0 && <p className="status error" role="status">Add {formatRupees(t.shortfallPaise)} more to reach this store&apos;s minimum order of {formatRupees(cart.minOrderPaise)}.</p>}
                 {cart.hasIssues && <p className="status error" role="status">Fix the items marked above to continue.</p>}
+                {!cart.hasIssues && cart.shortToday.length > 0 && <p className="banner" role="status">Short today: {cart.shortToday.join(", ")}. At checkout choose a slot for tomorrow, or reduce these items to order for today.</p>}
                 {cart.canCheckout
                   ? <Link href="/checkout" className="btn cta wide">Proceed to checkout</Link>
                   : <span className="btn wide" aria-disabled="true" style={{ background: "var(--track)", borderColor: "var(--fb)", color: "var(--muted)", cursor: "not-allowed" }}>Proceed to checkout</span>}

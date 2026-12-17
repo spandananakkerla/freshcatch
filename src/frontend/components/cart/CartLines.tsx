@@ -11,8 +11,8 @@ import { ProductThumb } from "@/frontend/components/ui/ProductImage";
 
 const ISSUE_TEXT: Record<NonNullable<CartLine["issue"]>, string> = {
   UNAVAILABLE: "No longer available. Remove it to continue.",
-  SOLD_OUT: "Sold out at your store today. Remove it to continue.",
-  NOT_ENOUGH: "Not enough stock for this quantity. Reduce it or remove it.",
+  SOLD_OUT: "Sold out at your store today. You can still order it for tomorrow.",
+  NOT_ENOUGH: "Not enough in stock today for this quantity. Order it for tomorrow, or reduce it to order for today.",
 };
 
 export default function CartLines({ lines, cleaningFeePaise }: { lines: CartLine[]; cleaningFeePaise: number }) {
@@ -55,7 +55,7 @@ export default function CartLines({ lines, cleaningFeePaise }: { lines: CartLine
                   Clean and scale <b>+{formatRupees(cleaningFeePaise)} per pack</b>
                 </label>
               )}
-              {l.issue && <p className="status error" role="status" style={{ margin: "6px 0 0" }}>{ISSUE_TEXT[l.issue]}</p>}
+              {l.issue && <p className={l.issue === "UNAVAILABLE" ? "status error" : "hint"} role="status" style={{ margin: "6px 0 0" }}>{ISSUE_TEXT[l.issue]}</p>}
             </div>
             <div className="cr-qty" role="group" aria-label={`Quantity for ${l.name}`}>
               <button type="button" className="qbtn" aria-label={`Decrease packs of ${l.name}`} disabled={isBusy(l.id) || l.qty <= 1} onClick={() => call("PATCH", { itemId: l.id, qty: l.qty - 1 }, l.id, "Weighing...", { qty: l.qty - 1 })}>−</button>

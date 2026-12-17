@@ -122,7 +122,7 @@ table.t caption{text-align:left;padding:14px 14px 4px;font-weight:700;font-size:
 .side nav{display:grid;gap:2px}.side a{color:#EFE6D3}.side select{min-height:42px;font-size:15px}
 .am .ttl{margin-bottom:14px}.am h2{font-size:22px}.am .card{margin-bottom:18px}
 .kpi.card{margin-bottom:0}.kpis.three{grid-template-columns:repeat(3,1fr)}
-.bars{display:grid;gap:10px}.bars div{display:grid;grid-template-columns:90px 1fr 70px;gap:10px;align-items:center;font-size:14px}.bars i{display:block;height:12px;border-radius:6px;background:var(--track);position:relative;overflow:hidden}.bars i b{position:absolute;left:0;top:0;bottom:0;background:var(--brand)}
+.bars{display:grid;gap:10px}.bars div{display:grid;grid-template-columns:96px 1fr 84px;gap:10px;align-items:center;font-size:14px}.bars i{display:block;height:12px;border-radius:6px;background:var(--track);position:relative;overflow:hidden}.bars i b{position:absolute;left:0;top:0;bottom:0;background:var(--brand)}
 .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}.tools .btn{min-height:40px;padding:0 16px}
 .chip{display:inline-flex;align-items:center;border:1px solid var(--fb);border-radius:999px;padding:5px 14px;font-weight:600;font-size:14px;background:var(--surface);color:var(--ink)}.chip.on{background:var(--brand);color:var(--onBrand);border-color:var(--brand)}
 .cutrow{display:grid;grid-template-columns:150px repeat(4,minmax(70px,1fr)) 90px;gap:10px;align-items:end;padding:12px 0;border-top:1px solid var(--line)}.cutrow .field{margin:0}
@@ -130,7 +130,7 @@ table.t caption{text-align:left;padding:14px 14px 4px;font-weight:700;font-size:
 .stk td input{min-height:38px;width:100px}.mini{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.mini .field{margin:0}.mini input{min-height:38px;width:110px}
 .num{text-align:right;font-variant-numeric:tabular-nums}
 .tag-warn{color:var(--bad);font-weight:700}
-@media (max-width:900px){.adm{grid-template-columns:1fr}.side{display:block!important;padding:12px}.side nav{display:flex;flex-wrap:wrap;gap:6px}.side nav a{margin:0}.kpis,.kpis.three{grid-template-columns:1fr 1fr}.cutrow{grid-template-columns:1fr 1fr}.am{padding:16px 14px 30px}.bars div{grid-template-columns:80px 1fr 60px}}
+@media (max-width:900px){.adm{grid-template-columns:1fr}.side{display:block!important;padding:12px}.side nav{display:flex;flex-wrap:wrap;gap:6px}.side nav a{margin:0}.kpis,.kpis.three{grid-template-columns:1fr 1fr}.cutrow{grid-template-columns:1fr 1fr}.am{padding:16px 14px 30px}.bars div{grid-template-columns:90px 1fr 76px}}
 
 /* Small spinner shown inside a button while an action is running (feedback for slow actions). */
 .spin{display:inline-block;width:1em;height:1em;margin-right:.45em;vertical-align:-.12em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:fc-spin .7s linear infinite}

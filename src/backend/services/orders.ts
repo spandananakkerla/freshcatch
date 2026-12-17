@@ -13,7 +13,7 @@ export async function listOrdersForUser(userId: number): Promise<OrderSummary[]>
     where: { userId },
     orderBy: { createdAt: "desc" },
     take: 50,
-    include: { items: { select: { productName: true } }, darkStore: { select: { name: true } }, slotInstance: { select: { date: true } } },
+    include: { items: { select: { productName: true } }, darkStore: { select: { name: true } }, slotInstance: { select: { date: true, template: { select: { startTime: true, endTime: true } } } } },
   });
   return orders.map((o) => ({
     id: o.id,
@@ -21,6 +21,8 @@ export async function listOrdersForUser(userId: number): Promise<OrderSummary[]>
     storeName: o.darkStore.name,
     status: o.status as OrderStatusKey,
     scheduledFor: o.stockPending ? o.slotInstance.date : null,
+    deliveryDate: o.slotInstance.date,
+    slotText: slotLabel(o.slotInstance.template.startTime, o.slotInstance.template.endTime),
     totalPaise: o.totalPaise,
     itemNames: [...new Set(o.items.map((i) => i.productName))],
     packs: o.items.length,

@@ -38,6 +38,19 @@ export default function AdminDashboardView({ data, storeName, email }: { data: D
           </div>
         </section>
       </div>
+      <section className="card pad" aria-labelledby="wk-h" style={{ marginBottom: 18 }}>
+        <h2 id="wk-h">Last 7 days</h2>
+        <p className="muted" style={{ marginTop: 4 }}>By delivery day. Cancelled orders are not counted in sales.</p>
+        <table className="t" style={{ marginTop: 10 }}>
+          <thead><tr><th scope="col">Day</th><th scope="col">Orders</th><th scope="col">Cancelled</th><th scope="col">Sales</th></tr></thead>
+          <tbody>
+            {data.week.map((d, i) => (
+              <tr key={d.label}><th scope="row">{d.label}{i === data.week.length - 1 ? " (today)" : ""}</th><td>{d.orders}</td><td>{d.cancelled}</td><td>{formatRupees(d.revenuePaise)}</td></tr>
+            ))}
+            <tr><th scope="row">Total</th><td>{data.week.reduce((s, d) => s + d.orders, 0)}</td><td>{data.week.reduce((s, d) => s + d.cancelled, 0)}</td><td><b>{formatRupees(data.week.reduce((s, d) => s + d.revenuePaise, 0))}</b></td></tr>
+          </tbody>
+        </table>
+      </section>
       <section className="card pad" aria-labelledby="ls-h">
         <h2 id="ls-h">Running low</h2>
         {data.lowStock.length === 0 ? <p className="muted" style={{ marginTop: 8 }}>Nothing is running low.</p> : (

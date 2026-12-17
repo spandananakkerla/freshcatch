@@ -31,6 +31,9 @@ export interface CartView {
   deliveryFeePaise: number;
   minOrderPaise: number;
   count: number; // total packs
+  /** Only lines that can never be bought (hidden or removed products). Stock short today does not count: tomorrow's order is covered by tomorrow's stock. */
   hasIssues: boolean;
+  /** Names of products the store cannot cover from today's board, so an order for TODAY is blocked but one for tomorrow is not. */
+  shortToday: string[];
   canCheckout: boolean;
 }

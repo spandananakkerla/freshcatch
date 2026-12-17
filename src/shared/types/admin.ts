@@ -56,14 +56,15 @@ export interface DashboardData {
   slotFill: { label: string; booked: number; capacity: number }[];
   lowStock: { name: string; freeG: number }[];
   noStockToday: string[]; // products with no stock entered today
+  week: { label: string; orders: number; cancelled: number; revenuePaise: number }[]; // the last 7 days by delivery day, oldest first, today last
 }
 
 // Slots and settings (D-108)
-export interface AdminSlotSetting { id: number; start: string; end: string; label: string; cutoffMinutes: number; capacity: number | null }
+export interface AdminSlotSetting { id: number; start: string; end: string; label: string; cutoffMinutes: number; capacity: number | null; active: boolean }
 export interface JinnSettings { enabled: boolean; guestAccess: boolean; perMin: number; perDay: number; rateMode: "demo" | "live" }
 export interface AdminSettings {
   jinn: JinnSettings;
   global: { slotCapacity: number | null; cleaningFeePaise: number; gstItemsPercent: number; gstFeesPercent: number };
-  store: { id: number; name: string; slotCapacity: number | null; deliveryFeePaise: number; minOrderPaise: number; serviceRadiusKm: number; gstin: string | null };
+  store: { id: number; name: string; openTime: string; closeTime: string; slotCapacity: number | null; deliveryFeePaise: number; minOrderPaise: number; serviceRadiusKm: number; gstin: string | null };
   slots: AdminSlotSetting[];
 }

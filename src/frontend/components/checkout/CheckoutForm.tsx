@@ -19,6 +19,8 @@ interface Props {
   days: DayChoice[];
   defaultDay: "today" | "tomorrow";
   defaultSlotId: number | null;
+  /** Products today's board cannot cover: an order for today is blocked, one for tomorrow is fine. */
+  shortToday?: string[];
   storeCity: string;
   totalPaise: number;
   itemsPaise: number;
@@ -63,6 +65,7 @@ export default function CheckoutForm(p: Props) {
   const [geoMsg, setGeoMsg] = useState<string | null>(null);
   const [day, setDay] = useState<"today" | "tomorrow">(p.defaultDay);
   const [slotId, setSlotId] = useState<number | null>(p.defaultSlotId);
+  const short = p.shortToday ?? [];
   const dayData = p.days.find((d) => d.key === day) ?? p.days[0];
   const today = p.days.find((d) => d.key === "today");
   const dayLong = (d: DayChoice) => new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${d.date}T00:00:00Z`));
@@ -135,6 +138,7 @@ export default function CheckoutForm(p: Props) {
       : method === "WALLET" ? { method, provider: wallet }
       : method === "NETBANKING" ? { method, bank }
       : { method };
+    if (day === "today" && short.length > 0) { setError({ text: `${short.join(", ")} ${short.length === 1 ? "is" : "are"} short today. Choose a slot for tomorrow, or reduce the quantity in your cart.`, cartLink: true }); return; }
     if (busy) return; // a second click must never place a second order
     setBusy(true);
     // Words that say what is happening, so the wait never looks like nothing is going on.
@@ -255,6 +259,7 @@ export default function CheckoutForm(p: Props) {
               </label>
             ))}
           </div>
+          {day === "today" && short.length > 0 && <p className="status error" role="status" style={{ marginBottom: 10 }}>Short today: {short.join(", ")}. Choose tomorrow, or reduce the quantity in your cart.</p>}
           {day === "tomorrow" && <p className="hint" style={{ marginBottom: 10 }}>Tomorrow&apos;s orders are packed from tomorrow&apos;s fresh catch. Your order helps us plan how much to bring in.</p>}
           {dayData.slots.length === 0 ? <p className="status error">No delivery slots are set up for this store.</p> : (
             <fieldset id="slots" tabIndex={-1} style={{ border: 0, padding: 0, margin: 0, outline: "none" }}>

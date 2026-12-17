@@ -6,6 +6,7 @@ import FishBusy from "@/frontend/components/ui/FishBusy";
 import { SOURCE_LABEL, capacityProblem, resolveCapacity } from "@/shared/rules/capacity";
 import { rupeesToPaise } from "@/shared/rules/catalogue";
 import { gstinProblem } from "@/shared/rules/gst";
+import { newSlotProblem } from "@/shared/rules/slots";
 import type { AdminSettings } from "@/shared/types/admin";
 
 const rs = (paise: number) => String(paise / 100);
@@ -27,7 +28,11 @@ export default function SettingsForm({ settings }: { settings: AdminSettings }) 
   const [fee, setFee] = useState(rs(settings.store.deliveryFeePaise));
   const [min, setMin] = useState(rs(settings.store.minOrderPaise));
   const [radius, setRadius] = useState(String(settings.store.serviceRadiusKm));
-  const [slots, setSlots] = useState(settings.slots.map((s) => ({ id: s.id, label: s.label, cutoff: String(s.cutoffMinutes), cap: s.capacity === null ? "" : String(s.capacity) })));
+  const [slots, setSlots] = useState(settings.slots.map((s) => ({ id: s.id, label: s.label, start: s.start, end: s.end, active: s.active, cutoff: String(s.cutoffMinutes), cap: s.capacity === null ? "" : String(s.capacity) })));
+  const [newStart, setNewStart] = useState("18:00");
+  const [newEnd, setNewEnd] = useState("20:00");
+  const [newCut, setNewCut] = useState("120");
+  const [newCap, setNewCap] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
   const [sending, setSending] = useState(false);
@@ -45,6 +50,7 @@ export default function SettingsForm({ settings }: { settings: AdminSettings }) 
       if (s.cap.trim() !== "") { const p = capacityProblem(Number(s.cap)); if (p) return `Limit for ${s.label}: ${p}`; }
       if (!/^\d+$/.test(s.cutoff) || Number(s.cutoff) > 720) return `Cutoff for ${s.label}: enter minutes from 0 to 720.`;
     }
+    if (!slots.some((s) => s.active)) return "Keep at least one delivery slot active, or customers cannot choose a time.";
     for (const [name, v] of [["Cleaning fee", clean], ["Delivery fee", fee], ["Minimum order", min]] as const) if (rupeesToPaise(v) === null) return `${name}: enter an amount in rupees.`;
     for (const [name, v] of [["GST on food items", gstItems], ["GST on fees", gstFees]] as const) if (!(Number(v) >= 0 && Number(v) <= 40) || v.trim() === "") return `${name}: enter a percentage from 0 to 40.`;
     for (const [name, v, max] of [["Jinn messages per minute", jMin, 100], ["Jinn messages per day", jDay, 5000]] as const) if (!/^\d+$/.test(v) || Number(v) < 1 || Number(v) > max) return `${name}: enter a whole number from 1 to ${max}.`;
@@ -70,12 +76,31 @@ export default function SettingsForm({ settings }: { settings: AdminSettings }) 
           global: { slotCapacity: globalNum, cleaningFeePaise: rupeesToPaise(clean), gstItemsPercent: Number(gstItems), gstFeesPercent: Number(gstFees) },
           store: { gstin: gstin.trim() === "" ? null : gstin.trim().toUpperCase(), slotCapacity: num(sCap), deliveryFeePaise: rupeesToPaise(fee), minOrderPaise: rupeesToPaise(min), serviceRadiusKm: Number(radius) },
           jinn: { enabled: jOn, guestAccess: jGuest, perMin: Number(jMin), perDay: Number(jDay) },
-          slots: slots.map((s) => ({ id: s.id, capacity: num(s.cap), cutoffMinutes: Number(s.cutoff) })),
+          slots: slots.map((s) => ({ id: s.id, capacity: num(s.cap), cutoffMinutes: Number(s.cutoff), active: s.active })),
         }),
       }).catch(() => null);
       const data = await res?.json().catch(() => ({}));
       setSending(false);
       if (!res || !res.ok) { setProblem(data?.error ?? "Could not save. Please check your connection and try again."); return; }
+      setOk(true);
+      router.refresh();
+    });
+  }
+
+  function addSlot() {
+    if (busy) return;
+    setOk(false);
+    const p = newSlotProblem({ start: newStart, end: newEnd }, { open: settings.store.openTime, close: settings.store.closeTime }, slots.map((x) => ({ start: x.start, end: x.end })))
+      ?? (!/^\d+$/.test(newCut) || Number(newCut) > 720 ? "Cutoff: enter minutes from 0 to 720." : null)
+      ?? (newCap.trim() !== "" ? capacityProblem(Number(newCap)) : null);
+    if (p) { setProblem(`New slot: ${p}`); return; }
+    setProblem(null);
+    setSending(true);
+    start(async () => {
+      const res = await fetch("/api/admin/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ newSlot: { start: newStart, end: newEnd, cutoffMinutes: Number(newCut), capacity: num(newCap) } }) }).catch(() => null);
+      const data = await res?.json().catch(() => ({}));
+      setSending(false);
+      if (!res || !res.ok) { setProblem(data?.error ?? "Could not add the slot. Please check your connection and try again."); return; }
       setOk(true);
       router.refresh();
     });
@@ -123,13 +148,14 @@ export default function SettingsForm({ settings }: { settings: AdminSettings }) 
         <h2 style={{ padding: "18px 20px 0" }}>Delivery slots</h2>
         <p className="hint" style={{ padding: "0 20px" }}>Each slot can have its own limit. Leave it empty to use the store&apos;s or the limit for all stores. The cutoff is how many minutes before a slot starts that today&apos;s orders stop.</p>
         <table className="t">
-          <thead><tr><th scope="col">Slot</th><th scope="col">Own limit</th><th scope="col">Cutoff (minutes)</th><th scope="col">In effect</th></tr></thead>
+          <thead><tr><th scope="col">Slot</th><th scope="col">Active</th><th scope="col">Own limit</th><th scope="col">Cutoff (minutes)</th><th scope="col">In effect</th></tr></thead>
           <tbody>
             {slots.map((s, i) => {
               const eff = effective(s.cap);
               return (
                 <tr key={s.id}>
-                  <th scope="row" style={{ textTransform: "none", letterSpacing: 0, fontSize: 15, color: "var(--ink)" }}>{s.label}</th>
+                  <th scope="row" style={{ textTransform: "none", letterSpacing: 0, fontSize: 15, color: "var(--ink)", opacity: s.active ? 1 : 0.55 }}>{s.label}{!s.active && <small className="muted" style={{ display: "block", fontWeight: 400 }}>Hidden from customers</small>}</th>
+                  <td><label className="visually-hidden" htmlFor={`act-${s.id}`}>{s.label} is active</label><input id={`act-${s.id}`} type="checkbox" checked={s.active} onChange={(e) => setSlots((x) => x.map((y, j) => (j === i ? { ...y, active: e.target.checked } : y)))} /></td>
                   <td><label className="visually-hidden" htmlFor={`cap-${s.id}`}>Own limit for {s.label}</label><input id={`cap-${s.id}`} inputMode="numeric" value={s.cap} placeholder="Inherit" style={{ width: 110 }} onChange={(e) => setSlots((x) => x.map((y, j) => (j === i ? { ...y, cap: e.target.value } : y)))} /></td>
                   <td><label className="visually-hidden" htmlFor={`cut-${s.id}`}>Cutoff for {s.label}</label><input id={`cut-${s.id}`} inputMode="numeric" value={s.cutoff} style={{ width: 110 }} onChange={(e) => setSlots((x) => x.map((y, j) => (j === i ? { ...y, cutoff: e.target.value } : y)))} /></td>
                   <td><b>{eff.value}</b> <span className="muted">orders, from {SOURCE_LABEL[eff.source]}</span></td>
@@ -138,6 +164,19 @@ export default function SettingsForm({ settings }: { settings: AdminSettings }) 
             })}
           </tbody>
         </table>
+        <p className="hint" style={{ padding: "0 20px 14px" }}>Turning a slot off hides it from customers from the next page load. Orders already placed in it are kept and delivered. Remember to press Save settings.</p>
+      </section>
+
+      <section className="card pad" style={{ marginTop: 16 }} aria-labelledby="ns-h">
+        <h2 id="ns-h">Add a delivery slot</h2>
+        <p className="hint">For {settings.store.name} only. Slots start and end on the hour or half hour, last 1 to 4 hours, stay inside the store&apos;s opening hours ({settings.store.openTime} to {settings.store.closeTime}) and cannot overlap another slot.</p>
+        <div className="row" style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "end", marginTop: 8 }}>
+          <div className="field"><label htmlFor="ns-start">Starts</label><input id="ns-start" type="time" step={1800} value={newStart} onChange={(e) => setNewStart(e.target.value)} /></div>
+          <div className="field"><label htmlFor="ns-end">Ends</label><input id="ns-end" type="time" step={1800} value={newEnd} onChange={(e) => setNewEnd(e.target.value)} /></div>
+          <div className="field"><label htmlFor="ns-cut">Cutoff (minutes)</label><input id="ns-cut" inputMode="numeric" value={newCut} style={{ width: 110 }} onChange={(e) => setNewCut(e.target.value)} /></div>
+          <div className="field"><label htmlFor="ns-cap">Own limit</label><input id="ns-cap" inputMode="numeric" value={newCap} placeholder="Inherit" style={{ width: 110 }} onChange={(e) => setNewCap(e.target.value)} /></div>
+          <button type="button" className="btn" disabled={busy} onClick={addSlot}>Add slot</button>
+        </div>
       </section>
 
       <div className="tools" style={{ marginTop: 16 }}>

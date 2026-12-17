@@ -374,6 +374,7 @@ export const slots = [
   { start: "12:00", end: "14:00" },
   { start: "14:00", end: "16:00" },
   { start: "16:00", end: "18:00" },
+  { start: "18:00", end: "20:00" },
 ];
 
 export interface SeedFaq {
@@ -399,7 +400,7 @@ export const faqs: SeedFaq[] = [
 
   // Delivery slots
   { category: "Delivery slots", question: "How does same-day delivery work?", answer: "Choose a delivery slot at checkout. Each slot has an order cutoff, and the slot closes once the cutoff passes or it is full. Your order is cut and packed after you place it, then delivered in the slot you picked." },
-  { category: "Delivery slots", question: "Which delivery slots are available?", answer: "Each day has five two-hour slots: 8 to 10 AM, 10 AM to 12 PM, 12 to 2 PM, 2 to 4 PM and 4 to 6 PM. You can book today's slots that are still open, or any slot tomorrow. Checkout shows how many places are left in each." },
+  { category: "Delivery slots", question: "Which delivery slots are available?", answer: "Each day has several two-hour slots, usually from 8 to 10 AM through 6 to 8 PM. Your store may add or pause slots, so checkout always shows the ones on offer. You can book today's slots that are still open, or any slot tomorrow, and checkout shows how many places are left in each." },
   { category: "Delivery slots", question: "Why is a slot greyed out?", answer: "It is either full, or its order cutoff has passed. Each slot takes a limited number of orders so every order can be cut and delivered fresh in time." },
   { category: "Delivery slots", question: "Can I order for tomorrow?", answer: "Yes. Tomorrow's orders are packed from tomorrow's fresh catch, so the catch board for today does not change when you place one. Your order also helps the store plan how much to bring in." },
   { category: "Delivery slots", question: "Can I change my delivery slot after ordering?", answer: "Not yet. If you need a different slot, cancel the order while it is still Placed or Confirmed and place it again with the slot you want." },

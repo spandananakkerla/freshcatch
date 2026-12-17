@@ -22,7 +22,7 @@ export async function getSlotDays(storeId: number, now: Date = new Date()): Prom
   const tomorrow = addDays(today, 1);
   const [templates, demoCutoff, storeRow, globalCapacity] = await Promise.all([
     prisma.slotTemplate.findMany({
-      where: { darkStoreId: storeId },
+      where: { darkStoreId: storeId, active: true }, // an inactive slot is hidden from customers
       orderBy: { startTime: "asc" },
       include: { instances: { where: { date: { in: [today, tomorrow] } } } },
     }),

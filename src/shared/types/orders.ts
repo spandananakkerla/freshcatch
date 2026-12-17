@@ -11,6 +11,9 @@ export interface OrderSummary {
   status: OrderStatusKey;
   /** Delivery day when the order is scheduled for a later day, otherwise null. */
   scheduledFor: Date | null;
+  /** The delivery day (a calendar date stored as UTC midnight) and the slot, for every order. */
+  deliveryDate: Date;
+  slotText: string;
   totalPaise: number;
   itemNames: string[];
   packs: number;
