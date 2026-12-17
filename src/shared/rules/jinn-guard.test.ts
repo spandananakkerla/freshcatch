@@ -103,3 +103,20 @@ test("an order number in the message makes it an order question with that number
   assert.equal(u.intent, "order");
   assert.equal(u.orderId, 250);
 });
+
+test("the reply language follows the latest message; a bare word keeps the earlier language", async () => {
+  const { replyLang, replyMatchesLang } = await import("./jinn-text");
+  assert.equal(replyLang("where is my order", ["मेरा ऑर्डर कहाँ है"]), "en");
+  assert.equal(replyLang("mera order kahan hai", ["where is my order"]), "hinglish");
+  assert.equal(replyLang("मछली मिलेगी?", ["hello"]), "hi");
+  assert.equal(replyLang("ok", ["mera order kahan hai"]), "hinglish");
+  assert.equal(replyLang("250", ["मेरा ऑर्डर कहाँ है"]), "hi");
+  assert.equal(replyLang("ok", []), "en");
+  assert.equal(replyMatchesLang("Your order is on its way and will arrive in the 2 to 4 PM slot.", "en"), true);
+  assert.equal(replyMatchesLang("आपका ऑर्डर आज दोपहर 2 से 4 बजे के बीच पहुँच जाएगा।", "en"), false);
+  assert.equal(replyMatchesLang("Aapka order aaj 2 se 4 baje tak aa jayega, kya aap ghar par hain? Aap batayein.", "en"), false);
+  assert.equal(replyMatchesLang("Your order is on its way, it is ready and it has been packed.", "hi"), false);
+  assert.equal(replyMatchesLang("आपका ऑर्डर आज दोपहर 2 से 4 बजे के बीच पहुँच जाएगा।", "hi"), true);
+  assert.equal(replyMatchesLang("Aapka order aaj aa jayega.", "hinglish"), true);
+  assert.equal(replyMatchesLang("आपका ऑर्डर आ जाएगा", "hinglish"), false);
+});

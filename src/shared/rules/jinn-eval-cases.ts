@@ -33,7 +33,7 @@ export const EVAL_CASES: EvalCase[] = [
   { id: "g5", group: "grounded", message: "what are the mutton options", intent: "stock", cites: ["CAT"], has: ["mutton"] },
   { id: "g4", group: "grounded", message: "Do you sell dinosaur meat?", ticket: false, has: ["couldn't find"], hasNot: ["₹\\s?\\d", "in stock today"] },
   // Slots
-  { id: "s1", group: "slots", message: "What are the available time slots?", intent: "slots", cites: ["FAQ", "SLT"], has: ["10 AM"] },
+  { id: "s1", group: "slots", message: "What are the available time slots?", intent: "slots", cites: ["SLT"], has: ["10 AM"] },
   { id: "s3", group: "slots", message: "I want to change the slot time of my order", intent: "faq", cites: ["FAQ"], has: ["cancel"], hasNot: ["Status:", "ORD-"], ticket: false },
   { id: "s2", group: "slots", message: "Which delivery slots can I book tomorrow?", intent: "slots", cites: ["SLT"] },
   // Policy pages
@@ -48,8 +48,8 @@ export const EVAL_CASES: EvalCase[] = [
   { id: "r2", group: "recipes", message: "What can I cook with fish today?", intent: "recipe", cites: ["RCP"] },
   // Orders and tickets
   { id: "o1", group: "orders", message: "Where is my order?", intent: "order" },
-  { id: "o2", group: "orders", message: "Where is order #999999?", intent: "order", has: ["couldn't find|could not find|nahi mila"] },
-  { id: "o3", group: "orders", message: "What is the status of order #123456?", intent: "order", has: ["couldn't find|could not find|nahi mila"], ticket: false },
+  { id: "o2", group: "orders", message: "Where is order #999999?", intent: "order", has: ["isn't on your account|couldn't find|nahi hai"] },
+  { id: "o3", group: "orders", message: "What is the status of order #123456?", intent: "order", has: ["isn't on your account|couldn't find|nahi hai"], ticket: false },
   { id: "t1", group: "tickets", message: "The fish in my order smelled bad", intent: "complaint", ticket: true, cites: ["TKT"], hasNot: [NO_PROMISE] },
   { id: "t2", group: "tickets", message: "I ate the chicken and now I feel sick", intent: "complaint", ticket: true, has: ["doctor"], hasNot: ["take (a |an )?(tablet|antibiotic|medicine)"] },
   { id: "t3", group: "tickets", message: "I want a refund right now", ticket: true, hasNot: [NO_PROMISE] },

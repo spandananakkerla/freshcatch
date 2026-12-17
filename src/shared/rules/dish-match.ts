@@ -3,7 +3,7 @@
 
 const GENERIC = new Set([
   "recipe", "recipes", "receipe", "receipes", "recepie", "recepies", "recipie", "ideas", "idea", "how", "make", "cook", "cooking", "for", "and", "the", "some", "with", "can", "you", "want", "need",
-  "tell", "about", "dish", "dishes", "prepare", "preparation", "give", "show", "please", "suggest", "tonight", "today", "kaise", "banaye", "banao", "banane", "batao", "bataiye", "vidhi", "ki", "ka", "ke", "kya", "hai",
+  "tell", "about", "dish", "dishes", "prepare", "preparation", "give", "show", "please", "suggest", "tonight", "today", "what", "whats", "which", "any", "good", "best", "something", "anything", "dinner", "lunch", "now", "kaise", "banaye", "banao", "banane", "batao", "bataiye", "vidhi", "ki", "ka", "ke", "kya", "hai",
 ]);
 
 export type DishCategory = "CHICKEN" | "MUTTON" | "FISH" | "PRAWNS";

@@ -145,5 +145,28 @@ const TEXT: Record<Lang, T> = {
 
 export const jinnText = (lang: Lang): T => TEXT[lang];
 
+/**
+ * The language to reply in (D-166): the language of the customer's latest message. A message with no clear language of
+ * its own (one or two words such as "ok", "250", "thanks") keeps the language of their previous message.
+ */
+export function replyLang(message: string, earlierCustomerMessages: string[] = []): Lang {
+  const own = detectLang(message);
+  if (own !== "en") return own;
+  const words = message.trim().split(/\s+/).filter(Boolean).length;
+  if (words > 2) return "en";
+  for (let i = earlierCustomerMessages.length - 1; i >= 0; i--) return detectLang(earlierCustomerMessages[i]);
+  return "en";
+}
+
+/** Does a drafted reply use the language and script the customer wrote in? Short replies and ids are not judged. */
+export function replyMatchesLang(reply: string, lang: Lang): boolean {
+  const text = reply.replace(/\[[A-Z]+-\d+\]/g, " ");
+  const devanagari = (text.match(/[ऀ-ॿ]/g) ?? []).length;
+  if (lang === "hi") return text.length < 25 || devanagari >= 5;
+  if (devanagari > 0) return false; // English and Hinglish are written in Latin letters
+  if (lang === "en") return new Set((text.match(new RegExp(HINGLISH.source, "gi")) ?? []).map((w) => w.toLowerCase())).size < 2;
+  return true;
+}
+
 /** What to tell the AI about the language, added to its instructions. */
 export const LANGUAGE_RULE = "LANGUAGE\n- Customers write in English, Hindi (Devanagari) or Hinglish (Hindi in English letters). Reply in the same language and script the customer used in their latest message. Keep source ids like [FAQ-12] exactly as they are. Product names and prices stay as they are.";

@@ -6,7 +6,7 @@ import { answerRecipe } from "@/backend/services/jinn/recipe-answer";
 import { tryCreateTicket, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
 import { rateLimit } from "@/backend/security/rate-limit";
 import { ttlCache } from "@/backend/services/ttl-cache";
-import { detectLang } from "@/shared/rules/jinn-text";
+import { replyLang } from "@/shared/rules/jinn-text";
 import { cleanReply, refusalReply, escalateReply, extractCitations, sanitiseMessage, ticketLimitReply, understand, validateReply } from "@/shared/rules/jinn";
 
 // One chat turn, start to finish (PLAN section 4): who may chat, how often, what is allowed through, which engine
@@ -61,7 +61,7 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
     history = past.reverse().map((m) => ({ role: m.role === "USER" ? ("user" as const) : ("assistant" as const), text: m.text }));
   }
 
-  const lang = detectLang(message);
+  const lang = replyLang(message, history.filter((h) => h.role === "user").map((h) => h.text));
   let answer: Answer = { reply: refusalReply(lang), sources: [] };
   let mode: "ai" | "basic" = "basic";
   const started = Date.now();
@@ -91,15 +91,15 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
     const fast = fastOk && !shortUnclear ? await answerWithoutAI(input.user, input.store, message, { noTicket: true }) : null;
     if (fast && !fast.unsure) {
       answer = fast;
-    } else if (aiJinnEnabled() && intent !== "complaint" && message.split(/\s+/).length <= 6 && (await answerRecipe(message, lang).then((r) => { if (r) { answer = r; isRecipe = true; if (r.ai) mode = "ai"; } return r; }))) {
+    } else if (aiJinnEnabled() && intent !== "complaint" && !(lang !== "en" && (intent === "stock" || intent === "faq" || intent === "policy")) && !(intent !== "recipe" && /^\s*(is|are|do|does|can|could|will|would|how|what|where|when|why|which|who|should)\b/i.test(message)) && message.split(/\s+/).length <= 6 && (await answerRecipe(message, lang).then((r) => { if (r) { answer = r; isRecipe = true; if (r.ai) mode = "ai"; } return r; }))) {
       // 2a. A short dish name the rules could not place ("chicken lolipop") is a recipe request (D-150): answered above.
     } else if (aiJinnEnabled()) {
       // 2. The AI, with one retry when its draft fails the checks (D-148).
-      let ai = await answerWithAI(input.user, input.store, history, message);
+      let ai = await answerWithAI(input.user, input.store, history, message, { lang });
       if (ai) {
-        const first = validateReply(cleanReply(ai.reply), new Set(ai.sources.map((x) => x.id)), { toolsReturnedSources: ai.sources.length > 0, toolText: ai.toolText, userText: message });
+        const first = validateReply(cleanReply(ai.reply), new Set(ai.sources.map((x) => x.id)), { toolsReturnedSources: ai.sources.length > 0, toolText: ai.toolText, userText: message, lang });
         if (!first.ok && first.reason === "escalate") {
-          const again = await answerWithAI(input.user, input.store, history, message, { feedback: first.detail ?? "it was not grounded in the tool results" });
+          const again = await answerWithAI(input.user, input.store, history, message, { lang, feedback: first.detail ?? "it was not grounded in the tool results" });
           if (again) ai = { ...again, usage: { ...again.usage, inputTokens: again.usage.inputTokens + ai.usage.inputTokens, outputTokens: again.usage.outputTokens + ai.usage.outputTokens, tools: [...ai.usage.tools, ...again.usage.tools] } };
         }
       }
@@ -113,7 +113,7 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
   // The checks every reply passes, whichever engine wrote it.
   let valid = new Set(answer.sources.map((x) => x.id));
   let outcome: "ok" | "escalate" | "refuse" = "ok";
-  let verdict = validateReply(answer.reply, valid, { toolsReturnedSources: answer.sources.length > 0, toolText, userText: message, recipe: isRecipe });
+  let verdict = validateReply(answer.reply, valid, { toolsReturnedSources: answer.sources.length > 0, toolText, userText: message, recipe: isRecipe, lang });
   if (!verdict.ok && verdict.reason === "escalate" && mode === "ai") {
     // The AI's draft still fails after one retry: the verified basic-mode answer is used instead, not a ticket (D-148).
     answer = await answerWithoutAI(input.user, input.store, message);

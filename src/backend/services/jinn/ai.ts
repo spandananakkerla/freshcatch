@@ -3,7 +3,7 @@ import { aiAllowed, noteAiFailure, recordAiUsage } from "@/backend/services/ai-b
 import type { Answer, Who } from "@/backend/services/jinn/fallback";
 import { getUserOrders, searchKb, tryCreateTicket, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
 import { JINN_NAME } from "@/shared/rules/jinn";
-import { LANGUAGE_RULE } from "@/shared/rules/jinn-text";
+import { LANGUAGE_RULE, type Lang } from "@/shared/rules/jinn-text";
 
 // Jinn with an AI key (D-020, D-104): Claude Haiku 5.5 with the three tools, run as a small loop we control. We use the
 // Messages API with our own tool loop because every call must be pinned to the signed-in customer, and because the
@@ -84,13 +84,14 @@ export interface AiUsage { model: string; inputTokens: number; outputTokens: num
 export interface Turn { role: "user" | "assistant"; text: string }
 
 /** Returns null when the AI could not answer (no answer, an error or a refusal): the caller then uses the fallback. */
-export async function answerWithAI(user: Who | null, store: StoreCtx | null, history: Turn[], message: string, opts: { feedback?: string } = {}): Promise<(Answer & { sourceIds: Set<string>; usage: AiUsage; toolText: string }) | null> {
+export async function answerWithAI(user: Who | null, store: StoreCtx | null, history: Turn[], message: string, opts: { feedback?: string; lang?: Lang } = {}): Promise<(Answer & { sourceIds: Set<string>; usage: AiUsage; toolText: string }) | null> {
   if (!(await aiAllowed()).ok) return null; // switched off, daily cap reached or credits used up: the basic mode answers (D-153)
   try {
     const client = new Anthropic({ timeout: 25_000, maxRetries: 1 });
     // On the one retry (D-148) a note says why the first draft was rejected; it is ours, not the customer's.
     const last: Anthropic.MessageParam = opts.feedback
       ? { role: "user", content: [{ type: "text", text: message }, { type: "text", text: `(System note, not from the customer: your previous draft was rejected because ${opts.feedback}. Write the answer again. Use only figures and facts from tool results, cite their sources, and keep it warm and short.)` }] }
+      : opts.lang ? { role: "user", content: [{ type: "text", text: message }, { type: "text", text: `(System note, not from the customer: reply in ${opts.lang === "hi" ? "Hindi in Devanagari script" : opts.lang === "hinglish" ? "Hinglish, Hindi in English letters" : "English"}, whatever language earlier messages used.)` }] }
       : { role: "user", content: message };
     const messages: Anthropic.MessageParam[] = [...history.map((h) => ({ role: h.role, content: h.text })), last];
     const toolText: string[] = [];

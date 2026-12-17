@@ -1,7 +1,7 @@
 // Jinn, the support assistant: the rules that do not depend on any AI (D-020, D-021, D-104). Message cleaning, finding
 // out what the customer wants, and the checks every reply must pass, in the AI mode and the fallback mode alike.
 
-import { GREETING_WORDS, THANKS_WORDS, jinnText, withEnglishHints, type Lang } from "./jinn-text";
+import { GREETING_WORDS, THANKS_WORDS, jinnText, replyMatchesLang, withEnglishHints, type Lang } from "./jinn-text";
 
 export const JINN_NAME = "Jinn"; // temporary name, one constant
 
@@ -126,8 +126,9 @@ const STOCK_CLAIM = /(?<!\b(?:what|which|that|items|products)\s)\b(is|are)\b[^.!
  * source, or states a rupee amount, weight, count or order number that the tools did not return. The `detail` says why,
  * so the AI can be asked once to fix it.
  */
-export function validateReply(reply: string, validIds: Set<string>, opts: { toolsReturnedSources: boolean; toolText?: string; userText?: string; recipe?: boolean }): Verdict {
+export function validateReply(reply: string, validIds: Set<string>, opts: { toolsReturnedSources: boolean; toolText?: string; userText?: string; recipe?: boolean; lang?: Lang }): Verdict {
   if (LEAK.test(reply) || MEDICAL.test(reply)) return { ok: false, reason: "refuse" };
+  if (opts.lang && !replyMatchesLang(reply, opts.lang)) return { ok: false, reason: "escalate", detail: `it was not written in the customer's language (${opts.lang === "hi" ? "Hindi in Devanagari script" : opts.lang === "hinglish" ? "Hinglish: Hindi in English letters" : "English"})` };
   if (opts.recipe) {
     // A recipe built in code from our catalogue or written under strict rules: its quantities and minutes are not tool facts, so only the
     // safety checks and the source ids apply.
