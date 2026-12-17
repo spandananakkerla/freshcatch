@@ -7,6 +7,14 @@ import { formatRupees, formatWeight } from "@/shared/format";
 import { TAG_LABELS, type TagKey } from "@/shared/labels";
 import { PACK_SIZES_G, linePricePaise } from "@/shared/rules/weights";
 
+/** Dishes to offer when the typed dish is not something we can plan: the same kind of dish with our meats and fish (D-173). */
+function suggestionsFor(typed: string): string[] {
+  const kind = /\b(biryani|curry|fry|tikka|masala|kebab|korma|pulao|roast|gravy|soup)\b/i.exec(typed)?.[1]?.toLowerCase();
+  if (kind === "biryani" || kind === "pulao") return [`chicken ${kind}`, `mutton ${kind}`, `prawn ${kind}`];
+  if (kind) return [`chicken ${kind}`, `mutton ${kind}`, `fish ${kind}`];
+  return ["chicken curry", "mutton biryani", "fish fry", "prawn masala"];
+}
+
 const OCCASIONS: TagKey[] = ["BIRYANI", "CURRY", "GRILL_BBQ", "HIGH_PROTEIN_KETO"];
 import type { CookingPlan } from "@/shared/types/cooking";
 
@@ -20,14 +28,20 @@ export default function CookingBox({ loggedIn }: { loggedIn: boolean }) {
   const [cutId, setCutId] = useState<number | null>(null);
   const [netG, setNetG] = useState<number>(500);
   const [added, setAdded] = useState(false);
+  const [asked, setAsked] = useState("");
   const [, start] = useTransition();
 
-  async function ask(e: React.FormEvent) {
+  function ask(e: React.FormEvent) {
     e.preventDefault();
-    if (dish.trim().length < 3 || busy) return;
+    void run(dish);
+  }
+
+  async function run(text: string) {
+    if (text.trim().length < 3 || busy) return;
+    setDish(text); setAsked(text);
     setBusy(true); setError(null); setPlan(null); setAdded(false);
     try {
-      const res = await fetch("/api/cooking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dish }) });
+      const res = await fetch("/api/cooking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dish: text }) });
       const data = await res.json();
       if (!res.ok) { setError(data.error ?? "Something went wrong. Please try again."); return; }
       const p = data as CookingPlan;
@@ -69,9 +83,15 @@ export default function CookingBox({ loggedIn }: { loggedIn: boolean }) {
       </ul>
       <p>Type a dish to get the recipe and a basket from today&apos;s stock, or pick an occasion to see what suits it.</p>
       <div aria-live="polite" style={{ textAlign: "left", marginTop: 16 }}>
-        {error && <p className="status error" style={{ marginTop: 10 }}>{error}</p>}
-        {plan?.kind === "unknown" && <p className="muted" style={{ marginTop: 10 }}>I do not have that dish yet. Try a dish made with our chicken, mutton, fish or prawns, such as chicken curry.</p>}
-        {plan?.kind === "declined" && <p className="muted" style={{ marginTop: 10 }}>That one needs something FreshCatch does not sell. I can help with dishes made from our chicken, mutton, fish or prawns.</p>}
+        {error && <div className="card pad" style={{ marginTop: 14, color: "var(--ink)" }}><p className="status error" style={{ margin: 0 }}>{error}</p></div>}
+        {(plan?.kind === "unknown" || plan?.kind === "declined") && (
+          <div className="card pad" style={{ marginTop: 14, color: "var(--ink)" }}>
+            <p style={{ margin: 0 }}>{plan.kind === "declined" ? "That dish needs something FreshCatch does not sell." : "I could not match that to a dish we can cook with our fish, prawns, chicken or mutton."} Would one of these do?</p>
+            <div className="fx" style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {suggestionsFor(asked).map((s) => <button key={s} type="button" className="btn out sm2" onClick={() => void run(s)} disabled={busy}>{s}</button>)}
+            </div>
+          </div>
+        )}
         {plan?.kind === "plan" && (
           <div className="grid2 card pad" style={{ marginTop: 14, color: "var(--ink)" }}>
             <div>
