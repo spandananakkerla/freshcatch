@@ -254,32 +254,27 @@ Earlier text about "Remaining Phase 2 work" is obsolete: the style was chosen (D
 - **Demo data (planned, not built):** customers tagged `@demo.freshcatch.test`, order history generated with the app's own rules (reviews later), idempotent and removable. Claude runs it on dev. On production only the owner runs it, with `npm run demo:seed:prod` after typing PRODUCTION. Data is never mirrored automatically.
 - **DNS:** the owner's router refuses `*.neon.tech`; a Windows per-domain rule fixes it (D-084; note in `C:\dev-notes\system-changes\`).
 
-## 5d. To do, in order (as of 2026-12-17, after the second deploy)
-**Live now:** https://freshcatch-fawn.vercel.app/ runs in Singapore (functions `sin1`, Neon `ap-southeast-1`), with everything from rounds 1 to 3 below (PR #1 and PR #2 merged; D-116, D-120, D-121).
+## 5d. To do, in order (as of 2026-12-18, morning of the submission day)
+**Live now:** https://freshcatch-fawn.vercel.app/ (Singapore, functions `sin1`, Neon `ap-southeast-1`) runs everything up to PR #12: ticket pages, show-more lists, admin customers and categories, the cooking box, Jinn order and complaint checks, language following, the About page, per-product landing times and the credits statement (D-132 to D-178). Production demo data was refreshed on 2026-12-18 (58 orders for 19 Dec and 12 tickets across all lifecycle states).
 
-**Due today or waiting on the owner**
-- **Thursday 2026-12-17 (today):** demo speed question (parked since D-101; ask the owner) and the stock board decision C / B / A (`design/stock-board-plan.md`, was due Wednesday evening; do not build before it). The "Test cards" hint is removed from checkout (the two numbers are now in the README, O-8 closed).
-- **Reminders for the Anthropic API key:** Thursday 2026-12-17 evening and Friday 2026-12-18 morning. Without a key every AI feature uses its labelled fallback; with one, run `npm run evals` against the AI mode and run the red-team list (criteria 03 and 04).
-- Owner testing round: `design/test-checklist.md` (sections 1 to 11), including what was never seen in a browser. Report one observation at a time.
-- Small choices waiting for the owner: a warmer opener for FAQ answers in Jinn; a tidier layout for the live-slot text in Jinn's answer (Today closed / Tomorrow five slots with places left); the product page heading "Recipe ideas for whole" (reads better as "for whole chicken" or just "Recipe ideas"); product list as cards (O-16).
-- Photo sources and licences for `CREDITS.md` (O-10). Choose the real app for the MCP server (criterion 02).
-- Old US production database: unused, still there. Delete only after the owner confirms its exact name (O-17).
+**Dates:** submission closes **Fri 2026-12-18, 8:00 PM IST** (code freeze 5 PM). Demo **Sat 2026-12-19, 2 to 4 PM IST**: 6 minutes of demo and 6 minutes of questions, both strictly timed (run sheet in `private/demo-pack.md`, not in the repository).
 
-**Built and seen working in a browser:** Jinn chat window with source cards (slots, mutton options, recipes, order status, slot-change, tickets), the busy card on Place order, the admin Jinn traces page, the Jinn settings block, the checkout fields and review edit card, the admin settings page, the invoice and order pages (earlier rounds).
-**Still never seen in a browser:** "Use my location" permission prompt, the invoice print preview, the cancel button flow end to end, the admin image upload form, review writing on a delivered order, the AI mode of everything.
+**Done since 2026-12-17:** Jinn guardrails and AI spend guard; dish recipes table and the cooking box; ticket pages and limit; lists with show more; admin customers, categories, all-stores orders; complaint and order checks; reply language; landing time per product (global per product, editable per lot); origin prefill; real category photos; About page; cookie text (no banner needed); first automated accessibility audit (one finding, fixed); design explorations moved out of git; credits statement; AI evals at 50 cases.
 
-**Next to build (in this order, owner to confirm)**
-1. Fix whatever the owner's testing finds.
-2. **Criteria work (D-107):** 04 daily AI spend cap with cost tracking and kill switch, then a red-team run; 02 MCP server exposing Jinn's tools plus automated flows (owner picks the real app); AI-mode evals once the key exists; 06 the "defend the project" document (`design/technology-choices.md` is the base; it is kept out of git on purpose).
-3. **Admin rest:** roles and permissions (open question: only a head admin edits products, prices and global settings?), support ticket screens (including Jinn tickets), FAQ editor, assigning admins to stores, butcher station, theme picker, a guarded demo reset.
-4. **Order again** and an address book page.
-5. **Demo data** (a customer with an already delivered order so the review can be written live; reviews; guarded script) and the **6-minute demo script** with a pre-flight checklist: open the live site once beforehand (cold start 1 to 2 s), log in, check Jinn is on, check the slot limits.
-6. **Wording sweep** of the admin pages so only the footer line says "demo"; **more testing** (keyboard, screen reader, small screens, double clicks, back button) and an automated accessibility check before the Accessibility page claims more.
-7. **Docs:** update `design/PRD.md` and `design/ux-design.md` to the built design; `CREDITS.md` as photo sources arrive.
-8. **Production hygiene:** change the public seed passwords (O-4), clean test rows on live (O-2), decide on the Preview database (O-3).
-9. **Hardening (phase 7):** axe, concurrency and payment-failure tests, Jinn red-team suite against the AI mode.
+**Waiting on the owner (today)**
+- Make the GitHub repository public (D-139), then open it in a private window; submit the competition Google form before 9 AM with the repo and live links.
+- Check Anthropic Console usage against our own record (about $0.20 recorded against $0.60 shown); rotate the key if the token counts are clearly higher.
+- Which websites the photos came from (for `CREDITS.md`); otherwise replace them with properly licensed photos after the demo.
+- Approve: the production rebuild of review summaries (skipping Broiler Chicken, the live demo product) and a rehearsal review on Pomfret.
+- The one-off landed-time repair on dev and production runs after 06:30 IST (approved).
 
-**Parked for later** (`FUTURE_UPGRADES.md`): 45 cities, cart kept per store, city-based prices, real-store delivery areas, stronger password checks, image storage in Vercel Blob, guest access to Jinn, shared rate limits (Redis), a warmer Jinn opener, error monitoring.
+**Before the demo**
+- Rehearse the 6-minute run sheet twice with a stopwatch; check the Jinn AI switch is on and the daily cap not reached.
+- Read the README live test list on the production site once (the most valuable check left), and a keyboard-only pass on checkout.
+
+**After the demo (parked)**: scrub card-like numbers from stored chats, trace retention, spam handling, an activity log, roles and permissions, adding and renaming categories, landing times per store, an MCP server and automated flows (criterion 02), review-summary hardening, a wider eval set. See `FUTURE_UPGRADES.md`.
+
+**Still never seen in a browser by the author:** "Use my location" permission prompt, the invoice print preview, the admin image upload form, the new cooking box and category photos (tested through the server and rendered pages).
 
 ## 5e. Owner's observations, round 2 (2026-12-16), taken one at a time
 1. Reviews: only a customer who ordered that product may review it: **decided, delivered only (D-109), already built**. 2. **Photos added: imported (see below).** 3. WCAG AAA and an accessibility page (answer given; page exists; honest claim wording to be decided). 4. Invoice layout and GST: **done (D-110)**: tax invoice with GSTIN, HSN/SAC, CGST and SGST, rates configurable, "includes GST" on checkout and the order page. 5. One review per customer per product with an explicit Edit button: **done (D-111)**. 6. Checkout fields checked as the person leaves them: **done (D-111)**. 7. Order stage timing rule: **done (D-112)**. 8. Slot limit configuration: **built (D-108)**: admin page "Slots and settings", the slot's own limit, then the store's, then the global default. 9. FAQ questions on cancellation and refunds: **done (D-113)**. 10. Jinn must answer delivery-slot questions: **done (D-115)**. 11. FAQ page rebuilt from an analysis of the project: **done (D-114)**, customer FAQ, 62 questions. 12-15. **Done (D-115), AI paths still untested without a key:** Jinn reads and cites the FAQ, privacy and accessibility pages, stock, slots and recipes; warm tone and opening greeting; English, Hindi and Hinglish (option C). Jinn politely declines what it does not know or is out of scope, and tickets what needs a person.

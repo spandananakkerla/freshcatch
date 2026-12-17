@@ -74,3 +74,18 @@ For each problem, note: the page, what you did, what you expected, what happened
 - [ ] Ask "I want to change the slot time of my order": the FAQ answer (cancel and re-order), not an order status.
 - [ ] Ask "Where is my order?": the status and slot, with a link to the order page.
 - [ ] Place an order: a centred card with the fish dims the whole page; nothing behind it can be clicked until the order page opens. **(never seen in a browser)**
+
+
+## 12. Round 4 (2026-12-18)
+- [ ] Orders and Support tickets pages: the newest 10 first, "Showing 10 of N", **Show 10 more** and **Show all** work; order #1 is reachable.
+- [ ] Admin Orders: **This store / All my stores** chips; open an order from another store you run; Support tickets and Customers show 25 at a time.
+- [ ] Admin Customers: search by name, email and phone; a customer page shows orders and tickets; the dashboard has Customers and New customers cards.
+- [ ] Home page order: trust strip, Today's Catch Board, "What are we cooking today?" box, Shop by category (real photos). The text box focus ring is round the whole pill.
+- [ ] Cooking box: "chicken biryani" shows the recipe, a basket (cut, weight, price, Today / Tomorrow line) and **Add to cart**; "paneer biryani" shows suggestions in a readable panel; logged out, Add to cart sends you to log in.
+- [ ] Admin Categories: pick a product photo, upload a photo, set the order and a description; the home page changes at once.
+- [ ] Jinn: "Where is my order?" asks for the order number (several orders) or confirms the only one; "order 250" (not yours) is declined; "mera order kahan hai" replies in Hinglish.
+- [ ] Jinn complaint: "my chicken smells bad" asks which order and how it was stored; the ticket is created after your answer; "I felt sick yesterday" gets a kind reply and no ticket.
+- [ ] Reply language follows the latest message (Hindi, then English, then a bare "ok").
+- [ ] Product form: **Usual landing time (IST)**; Daily stock: **Landed at (IST)** and a prefilled origin; the Today's Catch Board shows different landed times per product.
+- [ ] Write a review on a product with 3 or more reviews: the "Customers say" box appears within a second and turns into the AI-written one without a reload.
+- [ ] About page, footer link, Privacy page cookies paragraph.

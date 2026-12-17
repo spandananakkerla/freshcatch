@@ -31,6 +31,7 @@ This Next.js version has breaking changes. Before writing code that touches rout
 - Money is stored in paise (integers). Weights are stored in grams. Times are stored in UTC and shown in Asia/Kolkata.
 - Prices, slot limits, cut rules and cancel rules are decided on the server; the page only shows them.
 - After a Prisma migration or `db:generate`, restart the dev server.
+- `private/` holds the presenter's notes and design explorations and is git-ignored: never commit it. Production data scripts (`seed-demo.ts`, `fix-landed-times.ts`, `refresh-summaries.ts`) default to a dry run and need `--apply` plus the host guard.
 
 ## Product rules to keep
 - Stock is reserved when an order is placed and used when it is delivered. A slot takes at most the configured number of orders (default 10); full slots cannot be picked.
@@ -41,6 +42,6 @@ This Next.js version has breaking changes. Before writing code that touches rout
 
 ## Checks before saying a task is done
 - `npm run check` (typecheck, CSS check, boundaries, unit tests, themes) must pass.
-- For anything visible, look at it in a browser; for Jinn changes run `npm run evals`.
+- For anything visible, look at it in a browser; for Jinn changes run `npm run evals` (50 cases).
 - PowerShell loses the `--` in `npm run x -- --flag`: run `npx tsx prisma/<script>.ts --flag` instead.
 - Memory on the owner's machine is tight: keep throwaway scripts in `%TEMP%\fc-scratch` and do not leave dev servers running.

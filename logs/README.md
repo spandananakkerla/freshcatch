@@ -15,6 +15,8 @@ logs/
     session-01_cities-reviews-images-faq-and-fixes.md
   2026-12-17/
     session-01_singapore-jinn-observations-and-deploy.md
+  2026-12-18/
+    session-01_tickets-customers-cooking-box-and-submission-day.md
   evals/
     jinn-evals-<date>-<mode>.md   (reports written by npm run evals)
 ```
