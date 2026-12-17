@@ -11,7 +11,7 @@ import type { AdminStockRow } from "@/shared/types/admin";
 /** Today's stock for one store, product by product, plus what scheduled orders will need (planning). */
 export async function getStockOverview(storeId: number): Promise<AdminStockRow[]> {
   const today = istToday();
-  const [store, products, batches, demandItems] = await Promise.all([
+  const [store, products, batches, demandItems, lastOrigins] = await Promise.all([
     prisma.darkStore.findUniqueOrThrow({ where: { id: storeId }, select: { dailyStockTemplate: true } }),
     prisma.product.findMany({ where: { active: true }, orderBy: [{ category: "asc" }, { name: "asc" }] }),
     prisma.batch.findMany({ where: { darkStoreId: storeId, expiresOn: { gte: today } }, orderBy: { id: "asc" } }),
@@ -19,6 +19,7 @@ export async function getStockOverview(storeId: number): Promise<AdminStockRow[]
       where: { order: { darkStoreId: storeId, stockPending: true, status: { not: "CANCELLED" }, slotInstance: { date: { gt: today } } } },
       select: { reservedGrossG: true, productCut: { select: { productId: true } } },
     }),
+    prisma.batch.findMany({ where: { darkStoreId: storeId, origin: { not: null } }, orderBy: { id: "desc" }, distinct: ["productId"], select: { productId: true, origin: true } }),
   ]);
   const template = (store.dailyStockTemplate ?? {}) as Record<string, number>;
   const demand = new Map<number, number>();
@@ -30,7 +31,7 @@ export async function getStockOverview(storeId: number): Promise<AdminStockRow[]
     const reservedG = mine.reduce((s, b) => s + b.reservedG, 0);
     return {
       productId: p.id, name: p.name, category: p.category as CategoryKey, onHandG, reservedG, freeG: onHandG - reservedG,
-      usualLandingTime: landingClockFor(p), tomorrowDemandG: demand.get(p.id) ?? 0, targetG: template[p.slug] ?? null,
+      usualLandingTime: landingClockFor(p), lastOrigin: lastOrigins.find((o) => o.productId === p.id)?.origin ?? null, tomorrowDemandG: demand.get(p.id) ?? 0, targetG: template[p.slug] ?? null,
       batches: mine.map((b) => ({ id: b.id, origin: b.origin, supplier: b.supplier, landedAt: b.landedAt, grossReceived: b.grossReceived, onHandG: b.onHandG, reservedG: b.reservedG })),
     };
   });

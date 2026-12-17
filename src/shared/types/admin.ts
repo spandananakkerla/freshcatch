@@ -20,6 +20,7 @@ export interface AdminStockRow {
   reservedG: number;
   freeG: number;
   usualLandingTime: string; // "HH:MM" IST, set in the product form
+  lastOrigin: string | null; // the origin of this product's latest lot at this store that had one; starts the Add stock form
   tomorrowDemandG: number; // gross grams that orders scheduled for a later day will need
   targetG: number | null; // the store's usual daily target
   batches: AdminBatchRow[];

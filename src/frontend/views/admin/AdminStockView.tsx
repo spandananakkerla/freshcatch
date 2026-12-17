@@ -59,7 +59,7 @@ export default function AdminStockView({ rows, storeName, isDemo }: { rows: Admi
               </table>
             </div>
           )}
-          <div style={{ marginTop: 12 }}><ReceiveForm productId={r.productId} name={r.name} usualLandingTime={r.usualLandingTime} /></div>
+          <div style={{ marginTop: 12 }}><ReceiveForm productId={r.productId} name={r.name} usualLandingTime={r.usualLandingTime} lastOrigin={r.lastOrigin} /></div>
         </section>
       ))}
     </>

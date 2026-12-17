@@ -14,10 +14,10 @@ async function call(method: "POST" | "PATCH", body: unknown): Promise<string | n
 const kgToG = (v: string) => Math.round(Number(v.replace(",", ".")) * 1000);
 
 /** Add today's stock for one product, in kg. */
-export function ReceiveForm({ productId, name, usualLandingTime }: { productId: number; name: string; usualLandingTime: string }) {
+export function ReceiveForm({ productId, name, usualLandingTime, lastOrigin }: { productId: number; name: string; usualLandingTime: string; lastOrigin: string | null }) {
   const router = useRouter();
   const [kg, setKg] = useState("");
-  const [origin, setOrigin] = useState("");
+  const [origin, setOrigin] = useState(lastOrigin ?? ""); // starts from the latest lot's origin; change it for a lot from somewhere else
   const [time, setTime] = useState(usualLandingTime);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -30,7 +30,7 @@ export function ReceiveForm({ productId, name, usualLandingTime }: { productId: 
     setBusy(false);
     if (err) return setMsg({ ok: false, text: err });
     setMsg({ ok: true, text: `Added ${formatWeight(grams)}.` });
-    setKg(""); setOrigin("");
+    setKg(""); setOrigin(lastOrigin ?? "");
     router.refresh();
   }
   return (
