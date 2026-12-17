@@ -400,9 +400,9 @@ export const faqs: SeedFaq[] = [
 
   // Delivery slots
   { category: "Delivery slots", question: "How does same-day delivery work?", answer: "Choose a delivery slot at checkout. Each slot has an order cutoff, and the slot closes once the cutoff passes or it is full. Your order is cut and packed after you place it, then delivered in the slot you picked." },
-  { category: "Delivery slots", question: "Which delivery slots are available?", answer: "Each day has several two-hour slots, usually from 8 to 10 AM through 6 to 8 PM. Your store may add or pause slots, so checkout always shows the ones on offer. You can book today's slots that are still open, or any slot tomorrow, and checkout shows how many places are left in each." },
+  { category: "Delivery slots", question: "Which delivery slots are available?", answer: "Each day has several two-hour slots, from the morning to the evening. At checkout you can book a slot that is still open today, or any slot tomorrow, and you see how many places are left in each." },
   { category: "Delivery slots", question: "Why is a slot greyed out?", answer: "It is either full, or its order cutoff has passed. Each slot takes a limited number of orders so every order can be cut and delivered fresh in time." },
-  { category: "Delivery slots", question: "Can I order for tomorrow?", answer: "Yes. Tomorrow's orders are packed from tomorrow's fresh catch, so the catch board for today does not change when you place one. Your order also helps the store plan how much to bring in." },
+  { category: "Delivery slots", question: "Can I order for tomorrow?", answer: "Yes. Tomorrow's orders are packed from tomorrow's fresh catch, so the catch board for today does not change when you place one." },
   { category: "Delivery slots", question: "Can I change my delivery slot after ordering?", answer: "Not yet. If you need a different slot, cancel the order while it is still Placed or Confirmed and place it again with the slot you want." },
   { category: "Delivery slots", question: "Do I need to be at home when it arrives?", answer: "Please be available in your slot. Our delivery partner may call the phone number you give at checkout, so keep it nearby." },
 
@@ -432,7 +432,6 @@ export const faqs: SeedFaq[] = [
   { category: "Payments", question: "Which payment methods can I use?", answer: "Cards, digital wallets (such as GPay, PhonePe, Paytm and BHIM), net banking and cash on delivery." },
   { category: "Payments", question: "Is my card number stored?", answer: "No. We never store your full card number. We keep only the last four digits, so you can recognise the payment on your order." },
   { category: "Payments", question: "What happens if my payment fails?", answer: "Your reserved items and delivery slot are released, and you can try again with the same or a different method." },
-  { category: "Payments", question: "Why does the Pay button keep working after I click it?", answer: "It stays busy until your order page opens, so you never pay twice by accident. If something goes wrong you will see a clear message and can try again." },
   { category: "Payments", question: "How does cash on delivery work?", answer: "You place the order without paying online and pay the delivery partner when your order arrives. Please keep the exact amount ready." },
 
   // Orders and tracking

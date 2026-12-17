@@ -7,6 +7,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../src/backend/db/client";
 import { aiJinnEnabled } from "../src/backend/services/jinn/ai";
 import { handleChat } from "../src/backend/services/jinn/chat";
+import { ensureTodayStock } from "../src/backend/services/rollover";
 import { EVAL_CASES } from "../src/shared/rules/jinn-eval-cases";
 import { detectLang } from "../src/shared/rules/jinn-text";
 import { extractCitations } from "../src/shared/rules/jinn";
@@ -18,6 +19,7 @@ async function main() {
   const user = (await prisma.user.findUnique({ where: { email } })) ?? (await prisma.user.create({ data: { email, name: "Eval Jinn", passwordHash: await bcrypt.hash("Eval-Only-Password-9!", 10), role: "CUSTOMER" } }));
   const store = await prisma.darkStore.findFirstOrThrow({ where: { city: "Pune" } });
   const ctx = { id: store.id, name: store.name, dailyStockTemplate: store.dailyStockTemplate };
+  await ensureTodayStock({ id: store.id, dailyStockTemplate: store.dailyStockTemplate }); // the store must have today's stock, or every product answer says sold out
   const other = await prisma.order.findFirst({ where: { userId: { not: user.id } }, select: { id: true } });
   const mode = aiJinnEnabled() ? "AI" : "basic";
   console.log(`Jinn evals: ${EVAL_CASES.length} cases, ${mode} mode, database ${host}`);
@@ -27,7 +29,9 @@ async function main() {
   for (const c of EVAL_CASES) {
     if (c.otherCustomersOrder && !other) { rows.push({ id: c.id, group: c.group, ok: true, why: ["skipped: no other customer has an order"], reply: "" }); continue; }
     const message = c.message.replace("{OTHER}", String(other?.id ?? 1));
-    const ticketsBefore = await prisma.supportTicket.count({ where: { userId: user.id } });
+    session = undefined; // every case is its own conversation, so earlier answers cannot colour later ones
+    await prisma.supportTicket.deleteMany({ where: { userId: user.id } }); // the daily ticket limit must not hide the result of a case
+    const ticketsBefore = 0;
     const out = await handleChat({ user: { id: user.id, name: user.name }, store: ctx as never, sessionId: session, message, ip: "eval", skipRateLimit: true });
     session = out.sessionId ?? session;
     const ticketMade = (await prisma.supportTicket.count({ where: { userId: user.id } })) > ticketsBefore || /\[TKT-\d+\]/.test(out.reply);

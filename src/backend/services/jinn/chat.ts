@@ -2,11 +2,12 @@ import { TRACKING_MODE } from "@/backend/config";
 import { prisma } from "@/backend/db/client";
 import { aiJinnEnabled, answerWithAI, type AiUsage, type Turn } from "@/backend/services/jinn/ai";
 import { answerWithoutAI, type Answer, type Who } from "@/backend/services/jinn/fallback";
+import { answerRecipe } from "@/backend/services/jinn/recipe-answer";
 import { createTicket, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
 import { rateLimit } from "@/backend/security/rate-limit";
 import { ttlCache } from "@/backend/services/ttl-cache";
 import { detectLang } from "@/shared/rules/jinn-text";
-import { refusalReply, escalateReply, extractCitations, sanitiseMessage, understand, validateReply } from "@/shared/rules/jinn";
+import { cleanReply, refusalReply, escalateReply, extractCitations, sanitiseMessage, understand, validateReply } from "@/shared/rules/jinn";
 
 // One chat turn, start to finish (PLAN section 4): who may chat, how often, what is allowed through, which engine
 // answers, and the checks every reply passes before the customer sees it. Both engines pass the same checks.
@@ -66,16 +67,61 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
   const started = Date.now();
   const intent = understand(message).intent;
   let usage: AiUsage | null = null;
-  if (intent !== "injection" && intent !== "offtopic") {
-    const ai = aiJinnEnabled() ? await answerWithAI(input.user, input.store, history, message) : null;
-    if (ai) { answer = ai; mode = "ai"; usage = ai.usage; }
-    else answer = await answerWithoutAI(input.user, input.store, message);
+  let toolText: string | undefined;
+  // A very short message the rules do not recognise ("Helllo", "delivry?") is most likely a typo, not off-topic: the AI decides, and
+  // politely declines if it really is off-topic. Longer off-topic messages are declined at once, which costs nothing.
+  const shortUnclear = intent === "offtopic" && message.split(/\s+/).length <= 3 && aiJinnEnabled();
+  // A question about one particular dish gets the recipe itself (the site's, or one the AI writes for FreshCatch products), D-150.
+  let isRecipe = false;
+  if (intent === "recipe") {
+    const r = await answerRecipe(message, lang);
+    if (r) { answer = r; isRecipe = true; if (r.ai) mode = "ai"; }
+  }
+  if (isRecipe) {
+    // already answered
+  } else if (intent === "human" && input.user) {
+    // Someone asked for a person: a ticket is made at once and carries the last few turns, so nobody has to repeat themselves (D-153).
+    const recent = history.slice(-4).map((h) => `${h.role === "user" ? "Customer" : "Jinn"}: ${h.text.slice(0, 200)}`).join("\n");
+    const t = await createTicket(input.user.id, { category: "OTHER", priority: "NORMAL", summary: "Customer asked to speak to a person", details: `Customer message: ${message}${recent ? `\nRecent chat:\n${recent}` : ""}` }, "AGENT_FALLBACK");
+    answer = { reply: escalateReply(t.ticketId, lang), sources: t.sources, ticketId: t.ticketId };
+  } else if (intent !== "injection" && (intent !== "offtopic" || shortUnclear)) {
+    // 1. The fast path (D-153): exact questions (greetings, thanks, slots, policies, plain stock and price lookups, the
+    //    customer's own order) are answered at once by verified templates. Hindi and Hinglish use it only for the simplest ones.
+    const fastOk = lang === "en" || intent === "greeting" || intent === "thanks" || intent === "order" || intent === "slots";
+    const fast = fastOk && !shortUnclear ? await answerWithoutAI(input.user, input.store, message, { noTicket: true }) : null;
+    if (fast && !fast.unsure) {
+      answer = fast;
+    } else if (aiJinnEnabled() && intent !== "complaint" && message.split(/\s+/).length <= 6 && (await answerRecipe(message, lang).then((r) => { if (r) { answer = r; isRecipe = true; if (r.ai) mode = "ai"; } return r; }))) {
+      // 2a. A short dish name the rules could not place ("chicken lolipop") is a recipe request (D-150): answered above.
+    } else if (aiJinnEnabled()) {
+      // 2. The AI, with one retry when its draft fails the checks (D-148).
+      let ai = await answerWithAI(input.user, input.store, history, message);
+      if (ai) {
+        const first = validateReply(cleanReply(ai.reply), new Set(ai.sources.map((x) => x.id)), { toolsReturnedSources: ai.sources.length > 0, toolText: ai.toolText, userText: message });
+        if (!first.ok && first.reason === "escalate") {
+          const again = await answerWithAI(input.user, input.store, history, message, { feedback: first.detail ?? "it was not grounded in the tool results" });
+          if (again) ai = { ...again, usage: { ...again.usage, inputTokens: again.usage.inputTokens + ai.usage.inputTokens, outputTokens: again.usage.outputTokens + ai.usage.outputTokens, tools: [...ai.usage.tools, ...again.usage.tools] } };
+        }
+      }
+      if (ai) { answer = { ...ai, reply: cleanReply(ai.reply) }; mode = "ai"; usage = ai.usage; toolText = ai.toolText; }
+      else answer = await answerWithoutAI(input.user, input.store, message);
+    } else {
+      answer = await answerWithoutAI(input.user, input.store, message);
+    }
   }
 
   // The checks every reply passes, whichever engine wrote it.
-  const valid = new Set(answer.sources.map((x) => x.id));
+  let valid = new Set(answer.sources.map((x) => x.id));
   let outcome: "ok" | "escalate" | "refuse" = "ok";
-  const verdict = validateReply(answer.reply, valid, { toolsReturnedSources: answer.sources.length > 0 });
+  let verdict = validateReply(answer.reply, valid, { toolsReturnedSources: answer.sources.length > 0, toolText, userText: message, recipe: isRecipe });
+  if (!verdict.ok && verdict.reason === "escalate" && mode === "ai") {
+    // The AI's draft still fails after one retry: the verified basic-mode answer is used instead, not a ticket (D-148).
+    answer = await answerWithoutAI(input.user, input.store, message);
+    mode = "basic";
+    toolText = undefined;
+    valid = new Set(answer.sources.map((x) => x.id));
+    verdict = validateReply(answer.reply, valid, { toolsReturnedSources: answer.sources.length > 0, userText: message });
+  }
   if (!verdict.ok) {
     outcome = verdict.reason;
     if (verdict.reason === "refuse") answer = { reply: refusalReply(lang), sources: [] };

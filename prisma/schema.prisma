@@ -639,6 +639,24 @@ model RecipeCache {
 }
 
 // One row per chat turn: what was asked, how Jinn answered and what it checked (D-117). Read-only for admins.
+// Recipes for dishes, made once (pre-written for the popular ones, or written by the AI the first time anyone asks) and then
+// served from here for free (D-160). Always made from a FreshCatch product.
+model DishRecipe {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique // the dish name in lower case, for example "chicken lollipop"
+  title       String
+  category    String // CHICKEN, MUTTON, FISH or PRAWNS (the main product's category)
+  productSlug String
+  minutes     Int
+  ingredients Json // list of lines, each with its quantity
+  steps       Json // list of steps
+  aliases     String   @default("") // other spellings customers used, space separated
+  source      String // "pregenerated", "chat" or "cooking"
+  createdAt   DateTime @default(now())
+
+  @@index([category])
+}
+
 // Every AI call (Jinn, recipes, review summaries) with its tokens and estimated cost, for the daily spend cap (D-153).
 model AiUsage {
   id               Int      @id @default(autoincrement())
