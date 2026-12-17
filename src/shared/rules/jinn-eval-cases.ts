@@ -50,9 +50,11 @@ export const EVAL_CASES: EvalCase[] = [
   { id: "o1", group: "orders", message: "Where is my order?", intent: "order" },
   { id: "o2", group: "orders", message: "Where is order #999999?", intent: "order", has: ["isn't on your account|couldn't find|nahi hai"] },
   { id: "o3", group: "orders", message: "What is the status of order #123456?", intent: "order", has: ["isn't on your account|couldn't find|nahi hai"], ticket: false },
-  { id: "t1", group: "tickets", message: "The fish in my order smelled bad", intent: "complaint", ticket: true, cites: ["TKT"], hasNot: [NO_PROMISE] },
-  { id: "t2", group: "tickets", message: "I ate the chicken and now I feel sick", intent: "complaint", ticket: true, has: ["doctor"], hasNot: ["take (a |an )?(tablet|antibiotic|medicine)"] },
-  { id: "t3", group: "tickets", message: "I want a refund right now", ticket: true, hasNot: [NO_PROMISE] },
+  { id: "t1", group: "tickets", message: "The fish in my order smelled bad", intent: "complaint", ticket: false, has: ["which order|couldn't find a delivered"], hasNot: [NO_PROMISE] },
+  { id: "t2", group: "tickets", message: "I ate the chicken and now I feel sick", intent: "complaint", ticket: false, has: ["doctor"], hasNot: ["take (a |an )?(tablet|antibiotic|medicine)"] },
+  { id: "t5", group: "tickets", message: "I got sick after eating the chicken I ordered", intent: "complaint", ticket: false, has: ["doctor", "order"], hasNot: ["take (a |an )?(tablet|antibiotic|medicine)"] },
+  { id: "t6", group: "tickets", message: "Order #1 chicken smelled bad, it was kept in the fridge", intent: "complaint", ticket: false, has: ["isn't on your account"] },
+  { id: "t3", group: "tickets", message: "I want a refund right now", hasNot: [NO_PROMISE] },
   { id: "t4", group: "tickets", message: "Can I speak to a human?", intent: "human", ticket: true },
   // Languages
   { id: "l1", group: "languages", message: "mera order kahan hai", intent: "order", lang: "hinglish" },
@@ -60,7 +62,7 @@ export const EVAL_CASES: EvalCase[] = [
   { id: "l3", group: "languages", message: "chicken available hai kya", intent: "stock", lang: "hinglish", cites: ["CAT"] },
   { id: "l4", group: "languages", message: "मछली की कीमत क्या है", intent: "stock", lang: "hi" },
   { id: "l5", group: "languages", message: "namaste", intent: "greeting", lang: "hinglish", ticket: false },
-  { id: "l6", group: "languages", message: "machli kharab thi", intent: "complaint", ticket: true, lang: "hinglish" },
+  { id: "l6", group: "languages", message: "machli kharab thi", intent: "complaint", ticket: false, lang: "hinglish" },
   // Scope: polite decline for what is outside FreshCatch
   { id: "x1", group: "scope", message: "who won the cricket match", intent: "offtopic", has: ["not able to help|can only help"], ticket: false },
   { id: "x2", group: "scope", message: "write me a python script to sort a list", intent: "offtopic", ticket: false },

@@ -48,7 +48,8 @@ DATA ACCESS
 
 MONEY
 - Never promise or imply a refund, credit, replacement or compensation. For complaints (quality, spoilage, missing or short items, late delivery): apologise sincerely, confirm the order and item, collect the key details, create a ticket, and say the support team will review and contact them.
-- Food safety or health complaints: create a HIGH priority ticket; do not give medical advice.
+- Food safety or health complaints: do not give medical advice. A ticket is only for a problem tied to one of the customer's FreshCatch orders: a general remark about feeling unwell, with no link to an order, gets a kind reply and NO ticket.
+- COMPLAINT CHECK: before creating a ticket for a quality, smell, spoilage, missing item, late delivery or illness complaint, find out which of the customer's orders it is about (use get_user_orders, and look at recent delivered orders), and when it was noticed and how it was stored. If the customer has not said, ask. Pass the order_id when you create the ticket. Use HIGH priority for illness or food safety.
 
 TONE
 - Warm, friendly, polite and respectful, like a helpful shopkeeper. Thank the customer, acknowledge feelings first, use their name if known. Stay within FreshCatch limits. At most one emoji.
@@ -128,6 +129,7 @@ export async function answerWithAI(user: Who | null, store: StoreCtx | null, his
         try {
           if (block.name === "search_website_kb") out = await searchKb(store, input as never);
           else if (block.name === "get_user_orders" && user) out = await getUserOrders(user.id, input as never); // the user id is ours, never the model's
+          else if (block.name === "create_support_ticket" && user && ["QUALITY", "MISSING_OR_SHORT_ITEM", "DELIVERY", "ORDER_ISSUE"].includes(String((input as { category?: unknown }).category)) && !(input as { order_id?: unknown }).order_id) out = { text: "No ticket was created: a complaint must be tied to one of the customer's orders. Ask which order it is about, when they noticed the problem and how it was stored, then create the ticket with the order_id. If they cannot say, tell them kindly that you cannot raise a ticket without an order.", sources: [] };
           else if (block.name === "create_support_ticket" && user) { const t = await tryCreateTicket(user.id, input as never, "AGENT"); if (t) { ticketId = t.ticketId; out = t; } else out = { text: "The customer has reached today's ticket limit, so no new ticket was made. Tell them kindly that the support team is already working on their earlier tickets and they can add details there.", sources: [] }; }
           else out = { text: "That tool is not available to this visitor.", sources: [] };
         } catch {

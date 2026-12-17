@@ -5,7 +5,7 @@
 export type Lang = "en" | "hi" | "hinglish";
 
 const DEVANAGARI = /[ऀ-ॿ]/;
-const HINGLISH = /\b(kahan|kaha|kaise|kab|kitna|kitne|kitni|kya|hai|hain|nahi|nahin|mera|meri|mere|aap|aapka|aapke|mujhe|chahiye|bhai|bhaiya|didi|namaste|namaskar|dhanyavad|dhanyawad|shukriya|madad|machhli|machli|murgi|jhinga|kharab|badbu|sada|galat|daam|dam|kimat|kimmat|abhi|aaj|kal|milega|milegi|aayega|aayegi|pahunch\w*|bhejo|bata\w*|karo|kar\s?do|rakho|paisa|wapas)\b/i;
+const HINGLISH = /\b(kahan|kaha|kaise|kab|kitna|kitne|kitni|kya|hai|hain|nahi|nahin|mera|meri|mere|aap|aapka|aapke|mujhe|chahiye|bhai|bhaiya|didi|namaste|namaskar|dhanyavad|dhanyawad|shukriya|madad|machhli|machli|murgi|jhinga|kharab|badbu|sada|galat|daam|dam|kimat|kimmat|abhi|aaj|kal|milega|milegi|aayega|aayegi|pahunch\w*|bhejo|bata\w*|karo|kar\s?do|rakho|paisa|wapas|mein|rakha|rakhi|rakhe|tha|thi|raha|rahi|rahe|hoon|liye|wala|wali|ganda|gandi|kharab)\b/i;
 
 export function detectLang(message: string): Lang {
   if (DEVANAGARI.test(message)) return "hi";

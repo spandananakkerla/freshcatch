@@ -2,6 +2,7 @@ import { TRACKING_MODE } from "@/backend/config";
 import { prisma } from "@/backend/db/client";
 import { aiJinnEnabled, answerWithAI, type AiUsage, type Turn } from "@/backend/services/jinn/ai";
 import { answerWithoutAI, type Answer, type Who } from "@/backend/services/jinn/fallback";
+import { handleComplaint } from "@/backend/services/jinn/complaint";
 import { answerRecipe } from "@/backend/services/jinn/recipe-answer";
 import { tryCreateTicket, type SourceItem, type StoreCtx } from "@/backend/services/jinn/tools";
 import { rateLimit } from "@/backend/security/rate-limit";
@@ -77,7 +78,12 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
     const r = await answerRecipe(message, lang);
     if (r) { answer = r; isRecipe = true; if (r.ai) mode = "ai"; }
   }
-  if (isRecipe) {
+  // A complaint, or the answer to "which order is this about?", goes through the complaint check first (D-167).
+  const complaintAnswer = !isRecipe && input.user && intent !== "injection" ? await handleComplaint(input.user, message, lang, history) : null;
+  if (complaintAnswer) {
+    answer = complaintAnswer;
+    isRecipe = true; // built in code from the customer's own order records (order numbers and dates are not tool figures), so only the safety checks apply
+  } else if (isRecipe) {
     // already answered
   } else if (intent === "human" && input.user) {
     // Someone asked for a person: a ticket is made at once and carries the last few turns, so nobody has to repeat themselves (D-153).
