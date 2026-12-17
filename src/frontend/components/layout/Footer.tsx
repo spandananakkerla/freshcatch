@@ -10,6 +10,7 @@ export default function SiteFooter({ siteName, showDemoNote }: { siteName: strin
           <nav aria-label="Footer">
             <Link href="/products">Products</Link>
             <Link href="/faq">FAQ</Link>
+            <Link href="/about">About</Link>
             <Link href="/privacy">Privacy</Link>
             <Link href="/accessibility">Accessibility</Link>
           </nav>

@@ -46,7 +46,7 @@ export default function HomeView({ storeName, slots, products, selectedCategory:
             </div>
           </div>
           <div className="slotpanel" id="slots" style={{ scrollMarginTop: 90 }}>
-            <h3>Delivery slots</h3>
+            <h2>Delivery slots</h2>
             {slots ? (
               <>
                 {(() => {
