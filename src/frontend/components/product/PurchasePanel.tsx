@@ -39,7 +39,8 @@ export default function PurchasePanel({ category, slug, cuts, stockState, logged
   const cut = cuts.find((c) => c.id === cutId) ?? firstAvailable;
   const noStore = stockState === "UNKNOWN";
   const soldOut = !noStore && (stockState === "SOLD_OUT" || !cut.available);
-  const packOk = (g: number) => noStore || g <= cut.maxNetG;
+  // When today's stock is gone the order is for tomorrow, which today's board does not limit, so every pack size can be chosen.
+  const packOk = (g: number) => noStore || soldOut || g <= cut.maxNetG;
   // If the chosen pack is no longer possible for this cut, fall back to the largest pack that is.
   const effectiveNet = packOk(netG) ? netG : ([...PACK_SIZES_G].reverse().find(packOk) ?? 250);
 
@@ -102,9 +103,10 @@ export default function PurchasePanel({ category, slug, cuts, stockState, logged
         </label>
       )}
 
-      {soldOut ? (
-        <p className="status error" role="status">Sold out for today. New stock arrives in the morning.</p>
-      ) : (
+      {soldOut && (
+        <p className="banner" role="status" style={{ margin: "0 0 10px" }}>Sold out for today. You can still order it for tomorrow: it is packed from tomorrow&apos;s fresh catch.</p>
+      )}
+      {(
         <>
           <p aria-live="polite" style={{ margin: "6px 0" }}>
             <b style={{ fontSize: 30, fontFamily: "var(--body)" }}>{formatRupees(price)}</b>{" "}
@@ -124,7 +126,7 @@ export default function PurchasePanel({ category, slug, cuts, stockState, logged
         </div>
       )}
 
-      <button type="submit" className="btn cta wide" disabled={busy || refreshing || soldOut || noStore}>{busy || refreshing ? <FishBusy label="Into the basket..." /> : "Add to cart"}</button>
+      <button type="submit" className="btn cta wide" disabled={busy || refreshing || noStore}>{busy || refreshing ? <FishBusy label="Into the basket..." /> : soldOut ? "Add to cart for tomorrow" : "Add to cart"}</button>
       <div role="status" aria-live="polite">
         {msg && (
           <p className={`status${msg.error ? " error" : ""}`} style={{ marginTop: 10 }}>

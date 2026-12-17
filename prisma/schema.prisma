@@ -639,6 +639,21 @@ model RecipeCache {
 }
 
 // One row per chat turn: what was asked, how Jinn answered and what it checked (D-117). Read-only for admins.
+// Every AI call (Jinn, recipes, review summaries) with its tokens and estimated cost, for the daily spend cap (D-153).
+model AiUsage {
+  id               Int      @id @default(autoincrement())
+  createdAt        DateTime @default(now())
+  kind             String // "jinn", "recipe" or "summary"
+  model            String
+  inputTokens      Int
+  outputTokens     Int
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  costMicroUsd     Int // millionths of a US dollar
+
+  @@index([createdAt])
+}
+
 model ChatTrace {
   id           Int      @id @default(autoincrement())
   createdAt    DateTime @default(now())

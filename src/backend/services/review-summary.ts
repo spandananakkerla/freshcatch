@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { prisma } from "@/backend/db/client";
+import { aiAllowed, noteAiFailure, recordAiUsage } from "@/backend/services/ai-budget";
 import { checkSummary, ruleBasedSummary, type SummaryResult, type SummaryReview } from "@/shared/rules/review-summary";
 
 // The "Customers say" summary (D-063, D-098). Always available from the rule-based version; the AI writes it when
@@ -25,6 +26,7 @@ Rules:
 - Do not use HTML or markdown.`;
 
 async function aiSummary(reviews: SummaryReview[]): Promise<SummaryResult | null> {
+  if (!(await aiAllowed()).ok) return null; // switched off, daily cap reached or credits used up: the rule-based summary is kept
   try {
     const client = new Anthropic({ timeout: 20_000, maxRetries: 1 });
     const data = reviews.map((r, i) => `Review ${i + 1} (${r.rating} of 5 stars): ${(r.text ?? "").slice(0, MAX_TEXT) || "(no text)"}`).join("\n");
@@ -35,6 +37,7 @@ async function aiSummary(reviews: SummaryReview[]): Promise<SummaryResult | null
       messages: [{ role: "user", content: `<reviews>\n${data}\n</reviews>` }],
       output_config: { effort: "low", format: zodOutputFormat(schema) },
     });
+    await recordAiUsage("summary", MODEL, response.usage);
     if (response.stop_reason === "refusal" || !response.parsed_output) return null;
     const out = { summary: response.parsed_output.summary.trim(), tags: response.parsed_output.tags.map((t) => t.trim()) };
     const problem = checkSummary(out);
@@ -46,6 +49,7 @@ async function aiSummary(reviews: SummaryReview[]): Promise<SummaryResult | null
   } catch (e) {
     // Never log review text or the key; the type of failure is enough.
     console.error(JSON.stringify({ level: "warn", msg: "AI summary failed, using the rule-based one", err: e instanceof Error ? e.name : "error" }));
+    await noteAiFailure(e);
     return null;
   }
 }
