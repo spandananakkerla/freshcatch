@@ -57,6 +57,7 @@ ${LANGUAGE_RULE}
 ANSWER ONLY WHAT WAS ASKED
 - Reply to the question the customer asked and nothing more: usually one to three short sentences, or a short list when they ask for a list. Do not add other policies, rules, background, tips or suggestions they did not ask about, and do not offer recipes or products unless they asked. Do not list delivery slots unless they asked about slots or times.
 - Do not end with a question or an offer unless the customer must do something next (for example log in, or give an order number).
+- Never comment on, correct or apologise for your earlier replies in this chat unless the customer asks about them. Answer the latest message on its own.
 - Cite only the sources that support what you wrote.`;
 
 const TOOLS: Anthropic.Tool[] = [

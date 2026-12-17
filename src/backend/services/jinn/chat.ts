@@ -91,6 +91,8 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
     const fast = fastOk && !shortUnclear ? await answerWithoutAI(input.user, input.store, message, { noTicket: true }) : null;
     if (fast && !fast.unsure) {
       answer = fast;
+    } else if (aiJinnEnabled() && intent !== "complaint" && message.split(/\s+/).length <= 6 && (await answerRecipe(message, lang).then((r) => { if (r) { answer = r; isRecipe = true; if (r.ai) mode = "ai"; } return r; }))) {
+      // 2a. A short dish name the rules could not place ("chicken lolipop") is a recipe request (D-150): answered above.
     } else if (aiJinnEnabled()) {
       // 2. The AI, with one retry when its draft fails the checks (D-148).
       let ai = await answerWithAI(input.user, input.store, history, message);
