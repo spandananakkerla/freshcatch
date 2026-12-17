@@ -9,7 +9,7 @@ import { forgetGlobalSlotCapacity, getGlobalSlotCapacity } from "@/backend/servi
 import { forgetStoreList } from "@/backend/services/store";
 import type { SettingsInput } from "@/backend/validation/admin";
 import { resolveCapacity } from "@/shared/rules/capacity";
-import { slotLabel } from "@/shared/rules/slots";
+import { newSlotProblem, slotLabel } from "@/shared/rules/slots";
 import { istToday } from "@/shared/rules/time";
 import type { AdminSettings } from "@/shared/types/admin";
 
@@ -28,8 +28,8 @@ export async function getSettings(storeId: number): Promise<AdminSettings> {
   return {
     jinn: { enabled: chat.chat_enabled !== false, guestAccess: chat.chat_guest_access === true, perMin: rate("per_min", rateMode === "demo" ? 20 : 10), perDay: rate("per_day", rateMode === "demo" ? 300 : 100), rateMode },
     global: { slotCapacity: global, cleaningFeePaise: cleaning, gstItemsPercent: gst.itemsPercent, gstFeesPercent: gst.feesPercent },
-    store: { id: store.id, name: store.name, slotCapacity: store.slotCapacity, deliveryFeePaise: store.deliveryFeePaise, minOrderPaise: store.minOrderPaise, serviceRadiusKm: store.serviceRadiusKm, gstin: store.gstin },
-    slots: store.slotTemplates.map((t) => ({ id: t.id, start: t.startTime, end: t.endTime, label: slotLabel(t.startTime, t.endTime), cutoffMinutes: t.cutoffMinutes, capacity: t.capacity })),
+    store: { id: store.id, name: store.name, openTime: store.openTime, closeTime: store.closeTime, slotCapacity: store.slotCapacity, deliveryFeePaise: store.deliveryFeePaise, minOrderPaise: store.minOrderPaise, serviceRadiusKm: store.serviceRadiusKm, gstin: store.gstin },
+    slots: store.slotTemplates.map((t) => ({ id: t.id, start: t.startTime, end: t.endTime, label: slotLabel(t.startTime, t.endTime), cutoffMinutes: t.cutoffMinutes, capacity: t.capacity, active: t.active })),
   };
 }
 
@@ -58,7 +58,15 @@ export async function saveSettings(storeId: number, input: SettingsInput, actor:
       }
     }
     if (input.store) await tx.darkStore.update({ where: { id: storeId }, data: { gstin: input.store.gstin ? input.store.gstin.trim().toUpperCase() : null, slotCapacity: input.store.slotCapacity, deliveryFeePaise: input.store.deliveryFeePaise, minOrderPaise: input.store.minOrderPaise, serviceRadiusKm: input.store.serviceRadiusKm } });
-    for (const s of input.slots ?? []) await tx.slotTemplate.update({ where: { id: s.id }, data: { capacity: s.capacity, cutoffMinutes: s.cutoffMinutes } });
+    for (const s of input.slots ?? []) await tx.slotTemplate.update({ where: { id: s.id }, data: { capacity: s.capacity, cutoffMinutes: s.cutoffMinutes, ...(s.active === undefined ? {} : { active: s.active }) } });
+    if (input.newSlot) {
+      const st = await tx.darkStore.findUniqueOrThrow({ where: { id: storeId }, select: { openTime: true, closeTime: true } });
+      const existing = await tx.slotTemplate.findMany({ where: { darkStoreId: storeId }, select: { startTime: true, endTime: true } });
+      const problem = newSlotProblem(input.newSlot, { open: st.openTime, close: st.closeTime }, existing.map((x) => ({ start: x.startTime, end: x.endTime })));
+      if (problem) throw new AdminError(problem);
+      await tx.slotTemplate.create({ data: { darkStoreId: storeId, startTime: input.newSlot.start, endTime: input.newSlot.end, cutoffMinutes: input.newSlot.cutoffMinutes, capacity: input.newSlot.capacity, active: true } });
+    }
+    if ((await tx.slotTemplate.count({ where: { darkStoreId: storeId, active: true } })) === 0) throw new AdminError("Keep at least one delivery slot active, or customers cannot choose a time.");
 
     // Bring today's and future slot instances up to the new limits. A global change reaches every store.
     // Few queries on purpose (each one is a round trip): read everything once, check in memory, then one update per limit value.

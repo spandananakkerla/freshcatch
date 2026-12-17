@@ -67,6 +67,7 @@ export const settingsSchema = z.object({
     perMin: z.number("Enter messages per minute").int("Enter a whole number").min(1, "At least 1 message per minute").max(100, "No more than 100 messages per minute"),
     perDay: z.number("Enter messages per day").int("Enter a whole number").min(1, "At least 1 message per day").max(5000, "No more than 5000 messages per day"),
   }).optional(),
-  slots: z.array(z.object({ id: z.number().int().positive(), capacity: cap.nullable(), cutoffMinutes: z.number().int().min(0, "The cutoff cannot be negative").max(720, "The cutoff cannot be more than 12 hours") })).max(20).optional(),
+  slots: z.array(z.object({ id: z.number().int().positive(), capacity: cap.nullable(), cutoffMinutes: z.number().int().min(0, "The cutoff cannot be negative").max(720, "The cutoff cannot be more than 12 hours"), active: z.boolean().optional() })).max(20).optional(),
+  newSlot: z.object({ start: z.string().regex(/^\d{2}:\d{2}$/, "Choose a start time"), end: z.string().regex(/^\d{2}:\d{2}$/, "Choose an end time"), cutoffMinutes: z.number().int().min(0, "The cutoff cannot be negative").max(720, "The cutoff cannot be more than 12 hours"), capacity: cap.nullable() }).optional(),
 });
 export type SettingsInput = z.infer<typeof settingsSchema>;

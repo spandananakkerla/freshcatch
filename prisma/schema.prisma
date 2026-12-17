@@ -223,6 +223,7 @@ model SlotTemplate {
   endTime       String // HH:MM
   cutoffMinutes Int    @default(120)
   capacity      Int? // this slot's own limit; empty means use the store's, then the global default (D-064, D-108)
+  active        Boolean @default(true) // an inactive slot is hidden from customers; existing orders keep it
 
   darkStore DarkStore      @relation(fields: [darkStoreId], references: [id], onDelete: Cascade)
   instances SlotInstance[]

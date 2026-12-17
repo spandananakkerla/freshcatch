@@ -22,7 +22,8 @@ Project documents:
 - Admin "Slots and settings" page: slot limit globally, per store and per slot, plus cleaning fee, delivery fee, minimum order, radius and slot cutoffs (D-108).
 - A customer FAQ of 62 questions in 13 groups (D-114) and a technology-choices document, `design/technology-choices.md`.
 - Added 2026-12-16 to 2026-12-17: Jinn answers slots, policies, in-stock products, category lists, recipes and orders with source cards and in English, Hindi and Hinglish; Jinn traces and a 48-case eval set (D-117, D-125); Jinn on/off, guest access and message limits in the admin (D-119); order stages that follow the delivery slot (D-112); reviews for delivered buyers with an edit card (D-109, D-111); a full-screen busy card when placing an order (D-126); live at https://freshcatch-fawn.vercel.app/ in Singapore (D-120, D-121).
-- Not built yet: the rest of the admin (butcher station, support ticket screens, FAQ editor, roles and permissions, theme picker, assigning admins, demo reset), Order again, the MCP server and automated flows, the AI spend cap, the demo-data script and demo script. The ordered to-do list is in `PLAN.md` section 5d; open items are at the end of `DECISION_AUDIT_LOG.md`.
+- Added 2026-12-17: demo data script (`prisma/seed-demo.ts`), a 7-day sales table on the admin dashboard, the delivery day on the customer's orders list, a 6 to 8 PM slot with admin Add slot and Active switches, and a stock check that depends on the delivery day (an order for tomorrow is no longer blocked by today's leftover stock; D-140 to D-144).
+- Not built yet: the rest of the admin (customers and support ticket screens, reviews moderation, activity log, butcher station, FAQ editor, roles and permissions, theme picker, assigning admins, demo reset), Order again, the MCP server and automated flows, the AI spend cap, the demo script. The ordered to-do list is in `PLAN.md` section 5d; open items are at the end of `DECISION_AUDIT_LOG.md`.
 
 ## Project structure
 Front end and back end live in separate folders of the one Next.js app (D-072). `npm run check:boundaries` fails if they cross.
@@ -155,6 +156,8 @@ The admin password is never written in code. `npm run db:seed` uses `SEED_ADMIN_
 | `npm run evals` | Runs Jinn's 48-case eval set through the real chat pipeline (AI when a key is set, otherwise the basic mode) and writes a report to `logs/evals/`. Creates `eval.jinn@freshcatch.test`; run only on dev or after a host check |
 | `node scripts/setup-database.mjs <host start>` | Loads a fresh database: migrations, seed, FAQs and photos. Stops unless the host in `DATABASE_URL` and `DIRECT_DATABASE_URL` starts with what you typed |
 | `npx tsx prisma/<script>.ts --flag` | In PowerShell, `npm run x -- --flag` loses the `--`; run seeds and syncs this way when a flag is needed (`seed.ts --force`, `sync-faqs.ts --prune`) |
+| `npx tsx prisma/seed-demo.ts <host start> [--database neondb] [--demo-day YYYY-MM-DD] [--apply \| --remove]` | Demo data: 58 fictional orders over the 6 days before the demo day, the demo day itself and the day after (delivered, in progress, cancelled, cancellable, one full slot), one review, two tickets. Prints only what it would do unless `--apply`; every row it makes is tagged and a second run replaces its own rows; today's stock is not touched |
+| `npx tsx prisma/set-admin-password.ts <host start> [--database neondb]` | Sets the admin password with a hidden prompt (see Test accounts) |
 | `npm run vercel-build` | What Vercel runs: migrate (Production only), then build. Do not run locally against production |
 
 ## Modes

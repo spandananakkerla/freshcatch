@@ -31,6 +31,7 @@ export default async function CheckoutPage() {
       slots={slots}
       totals={{ itemsPaise: cart.totals.weightPaise, cleaningPaise: cart.totals.cleaningPaise, deliveryPaise: cart.totals.deliveryFeePaise, totalPaise: cart.totals.totalPaise }}
       isDemo={isDemo}
+      shortToday={cart.shortToday}
       accountPhone={user.phone}
       gstPaise={gst.totals.gstPaise}
     />

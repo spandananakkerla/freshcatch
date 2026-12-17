@@ -73,7 +73,8 @@ export async function getCartView(userId: number, store: { id: number; deliveryF
   const deliveryFeePaise = store?.deliveryFeePaise ?? 0;
   const minOrderPaise = store?.minOrderPaise ?? 0;
   const totals = cartTotals(priced, { cleaningFeePaise, deliveryFeePaise, minOrderPaise });
-  const hasIssues = lines.some((l) => l.issue);
+  const hasIssues = lines.some((l) => l.issue === "UNAVAILABLE");
+  const shortToday = [...new Set(lines.filter((l) => l.issue === "SOLD_OUT" || l.issue === "NOT_ENOUGH").map((l) => l.name))];
   return {
     lines,
     totals,
@@ -82,6 +83,7 @@ export async function getCartView(userId: number, store: { id: number; deliveryF
     minOrderPaise,
     count: lines.reduce((s, l) => s + l.qty, 0),
     hasIssues,
+    shortToday,
     canCheckout: !!store && lines.length > 0 && !hasIssues && totals.shortfallPaise === 0,
   };
 }
