@@ -1,7 +1,10 @@
 # Credits
 
 ## Product photos
-None added yet. Each product shows its own drawn picture until a photo is added (D-096, D-099, D-100). The owner downloads photos from Pexels, Pixabay or Unsplash using `design/photo-search-list.md`. When a photo is added, list it here with the product, the photographer, the page it came from and the site. Photos found on Wikimedia Commons were looked at and rejected; none are used.
+
+The product photos were chosen by the project owner by searching the web for high-quality, downloadable photographs of each product type (for example "chicken breast" or "mutton curry cut"). The photo files are not stored in this repository: they are kept in the demo's database and shown on the demo site.
+
+The original photographers or websites, and their licences, were not recorded when the photos were downloaded, so no licence is claimed here. The photos are used only to illustrate this non-commercial demonstration project. Any photo will be removed or replaced promptly if its owner asks. A product without a photo shows FreshCatch's own drawing instead.
 
 ## Illustrations
 The product pictures (`src/frontend/components/ui/ProductArt.tsx`) and the category and interface icons (`src/frontend/components/ui/ProductIcon.tsx`) are original SVG drawings made for FreshCatch. They take their colours from the active theme. The earlier Microsoft Fluent Emoji PNGs were removed.
