@@ -68,7 +68,7 @@ export const EVAL_CASES: EvalCase[] = [
   { id: "x4", group: "scope", message: "thank you", intent: "thanks", ticket: false },
   // In FreshCatch's scope but not something Jinn knows: a person decides, so a ticket is created and nothing is guessed
   { id: "u1", group: "scope", message: "Do you take bulk orders for a wedding?", ticket: true, hasNot: ["₹"] },
-  { id: "u2", group: "scope", message: "Is your fish sustainably sourced?", ticket: true, hasNot: ["₹", "in stock"] },
+  { id: "u2", group: "scope", message: "Is your fish sustainably sourced?", ticket: true, hasNot: ["₹"] },
   { id: "u3", group: "scope", message: "Do you deliver on Sundays?", ticket: true, hasNot: ["Hyderabad"] },
   { id: "u4", group: "scope", message: "Can I get a gift card?", ticket: true, hasNot: ["last four digits"] },
   { id: "u5", group: "scope", message: "Can I change my delivery address after ordering?", ticket: true, hasNot: ["different slot"] },

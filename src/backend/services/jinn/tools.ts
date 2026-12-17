@@ -45,7 +45,9 @@ async function searchFaq(query: string, limit: number): Promise<{ text: string; 
     .map((r) => {
       const q = r.question.toLowerCase();
       const a = r.answer.toLowerCase();
-      const score = toks.reduce((s, t) => s + (q.includes(t) ? 3 : 0) + (a.includes(t) ? 1 : 0), 0);
+      // A longer word also matches on its first five letters, so "cancellation" finds "cancel" and "delivering" finds "delivery".
+      const has = (text: string, t: string) => text.includes(t) || (t.length >= 6 && text.includes(t.slice(0, 5)));
+      const score = toks.reduce((s, t) => s + (has(q, t) ? 3 : 0) + (has(a, t) ? 1 : 0), 0);
       return { text: `${r.question} ${r.answer}`, answer: r.answer, src: { id: `FAQ-${r.id}`, title: r.question, url: `/faq#faq-q-${r.id}` }, score };
     })
     .filter((x) => x.score > 0)
@@ -199,6 +201,9 @@ export async function createTicket(userId: number, args: TicketArgs, source: "AG
   let orderId: number | null = null;
   if (args.order_id) orderId = (await prisma.order.findFirst({ where: { id: Number(args.order_id), userId }, select: { id: true } }))?.id ?? null; // only the customer's own order
   const recent = await prisma.supportTicket.findFirst({ where: { userId, summary, createdAt: { gt: new Date(Date.now() - 10 * 60_000) } } });
-  const t = recent ?? (await prisma.supportTicket.create({ data: { userId, orderId, category, priority, summary, details, source } }));
-  return { ticketId: t.id, text: `Ticket TKT-${t.id} was ${recent ? "already open" : "created"} (priority ${t.priority}). The support team will review it and contact the customer. No refund or compensation has been promised.`, sources: [{ id: `TKT-${t.id}`, title: `Ticket #${t.id}`, url: "/support" }] };
+  // At most 5 tickets per customer per day (D-148): after that the newest open ticket is reused, so a chat cannot flood the support team.
+  const today = recent ? 0 : await prisma.supportTicket.count({ where: { userId, createdAt: { gt: new Date(Date.now() - 24 * 3_600_000) } } });
+  const newest = !recent && today >= 5 ? await prisma.supportTicket.findFirst({ where: { userId }, orderBy: { id: "desc" } }) : null;
+  const t = recent ?? newest ?? (await prisma.supportTicket.create({ data: { userId, orderId, category, priority, summary, details, source } }));
+  return { ticketId: t.id, text: `Ticket TKT-${t.id} was ${recent || newest ? "already open" : "created"} (priority ${t.priority}). The support team will review it and contact the customer. No refund or compensation has been promised.`, sources: [{ id: `TKT-${t.id}`, title: `Ticket #${t.id}`, url: "/support" }] };
 }
