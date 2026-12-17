@@ -37,7 +37,7 @@ export function ReceiveForm({ productId, name, usualLandingTime }: { productId: 
     <form onSubmit={submit} className="mini" aria-label={`Add stock for ${name}`}>
       <div className="field"><label htmlFor={`kg-${productId}`}>Add kg</label><input id={`kg-${productId}`} inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} placeholder="12.5" /></div>
       <div className="field"><label htmlFor={`or-${productId}`}>Origin (optional)</label><input id={`or-${productId}`} value={origin} onChange={(e) => setOrigin(e.target.value)} maxLength={80} style={{ width: 150 }} /></div>
-      <div className="field"><label htmlFor={`lt-${productId}`}>Landed at (IST)</label><input id={`lt-${productId}`} type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-describedby={`lth-${productId}`} /><span id={`lth-${productId}`} className="hint">Starts from this product's usual time. Change it if this lot landed at another time.</span></div>
+      <div className="field"><label htmlFor={`lt-${productId}`}>Landed at (IST)</label><input id={`lt-${productId}`} type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-describedby={`lth-${productId}`} title="Starts from this product's usual landing time. Change it if this lot landed at another time." style={{ width: 130 }} /><span id={`lth-${productId}`} className="visually-hidden">Starts from this product's usual landing time. Change it if this lot landed at another time.</span></div>
       <button className="btn" type="submit" disabled={busy}>{busy ? "Adding..." : "Add stock"}</button>
       {msg && <span role="status" className={msg.ok ? "" : "tag-warn"}>{msg.text}</span>}
     </form>
