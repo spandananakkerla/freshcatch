@@ -7,15 +7,16 @@ import { slotLabel } from "@/shared/rules/slots";
 import type { OrderDetail, OrderItemGroup, OrderSummary, SavedAddress } from "@/shared/types/orders";
 
 /** The user's own orders, newest first. Only this user's rows are ever queried. */
-export async function listOrdersForUser(userId: number): Promise<OrderSummary[]> {
+export async function listOrdersForUser(userId: number, limit: number): Promise<{ orders: OrderSummary[]; total: number }> {
   await advanceDemoOrders({ userId });
+  const total = await prisma.order.count({ where: { userId } });
   const orders = await prisma.order.findMany({
     where: { userId },
-    orderBy: { createdAt: "desc" },
-    take: 50,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit,
     include: { items: { select: { productName: true } }, darkStore: { select: { name: true } }, slotInstance: { select: { date: true, template: { select: { startTime: true, endTime: true } } } } },
   });
-  return orders.map((o) => ({
+  return { total, orders: orders.map((o) => ({
     id: o.id,
     createdAt: o.createdAt,
     storeName: o.darkStore.name,
@@ -26,7 +27,7 @@ export async function listOrdersForUser(userId: number): Promise<OrderSummary[]>
     totalPaise: o.totalPaise,
     itemNames: [...new Set(o.items.map((i) => i.productName))],
     packs: o.items.length,
-  }));
+  })) };
 }
 
 /**

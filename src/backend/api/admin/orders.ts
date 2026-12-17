@@ -13,7 +13,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const parsed = orderStatusSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: firstIssue(parsed.error.issues) }, { status: 400 });
   try {
-    await setOrderStatus(g.ctx.current.id, id, parsed.data.status, parsed.data.note, g.user);
+    await setOrderStatus(g.ctx.stores.map((s) => s.id), id, parsed.data.status, parsed.data.note, g.user);
     return NextResponse.json({ ok: true });
   } catch (e) { return adminFail(e, "order status"); }
 }

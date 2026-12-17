@@ -8,17 +8,18 @@ import type { AdminTicketRow, TicketDetail, TicketPriorityKey, TicketSourceKey, 
 
 export interface TicketFilter { status?: TicketStatusKey; source?: TicketSourceKey; priority?: TicketPriorityKey }
 
-export async function listAdminTickets(f: TicketFilter): Promise<AdminTicketRow[]> {
-  const rows = await prisma.supportTicket.findMany({
-    where: { ...(f.status ? { status: f.status } : {}), ...(f.source ? { source: f.source } : {}), ...(f.priority ? { priority: f.priority } : {}) },
+export async function listAdminTickets(f: TicketFilter, limit: number): Promise<{ rows: AdminTicketRow[]; total: number }> {
+  const where = { ...(f.status ? { status: f.status } : {}), ...(f.source ? { source: f.source } : {}), ...(f.priority ? { priority: f.priority } : {}) };
+  const [total, rows] = await Promise.all([prisma.supportTicket.count({ where }), prisma.supportTicket.findMany({
+    where,
     orderBy: { id: "desc" },
-    take: 100,
+    take: limit,
     include: { user: { select: { name: true } }, messages: { select: { createdAt: true }, orderBy: { id: "desc" }, take: 1 }, _count: { select: { messages: true } } },
-  });
-  return rows.map((t) => ({
+  })]);
+  return { total, rows: rows.map((t) => ({
     id: t.id, summary: t.summary, category: t.category, priority: t.priority as TicketPriorityKey, status: t.status as TicketStatusKey, source: t.source as TicketSourceKey,
     customerName: t.user?.name ?? null, createdAt: t.createdAt, lastActivity: t.messages[0]?.createdAt ?? t.createdAt, messageCount: t._count.messages,
-  }));
+  })) };
 }
 
 export async function getAdminTicket(ticketId: number): Promise<TicketDetail | null> {

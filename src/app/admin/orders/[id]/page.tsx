@@ -11,7 +11,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const { ctx } = await requireAdminContext();
   if (!ctx.current) return null;
   const id = Number((await params).id);
-  const order = Number.isInteger(id) ? await getAdminOrder(ctx.current.id, id) : null;
+  const order = Number.isInteger(id) ? await getAdminOrder(ctx.stores.map((s) => s.id), id) : null;
   if (!order) notFound();
   return <AdminOrderDetailView order={order} />;
 }

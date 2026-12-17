@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ShowMore from "@/frontend/components/ui/ShowMore";
 import { STORE_TIME_ZONE } from "@/shared/rules/time";
 import { TICKET_PRIORITY_LABEL, TICKET_SOURCE_LABEL, TICKET_STATUS_LABEL, type AdminTicketRow, type TicketPriorityKey, type TicketSourceKey, type TicketStatusKey } from "@/shared/types/support";
 
@@ -6,13 +7,14 @@ const when = (d: Date) => new Intl.DateTimeFormat("en-IN", { timeZone: STORE_TIM
 
 type Filters = { status: TicketStatusKey | null; source: TicketSourceKey | null; priority: TicketPriorityKey | null };
 
-export default function AdminSupportView({ tickets, filters }: { tickets: AdminTicketRow[]; filters: Filters }) {
-  const q = (patch: Partial<Filters>) => {
+export default function AdminSupportView({ tickets, total, filters }: { tickets: AdminTicketRow[]; total: number; filters: Filters }) {
+  const q = (patch: Partial<Filters>, limit?: number) => {
     const f = { ...filters, ...patch };
     const p = new URLSearchParams();
     if (f.status) p.set("status", f.status);
     if (f.source) p.set("source", f.source);
     if (f.priority) p.set("priority", f.priority);
+    if (limit) p.set("limit", String(limit));
     const s = p.toString();
     return `/admin/support${s ? `?${s}` : ""}`;
   };
@@ -52,6 +54,7 @@ export default function AdminSupportView({ tickets, filters }: { tickets: AdminT
           </table>
         </div>
       )}
+      <ShowMore shown={tickets.length} total={total} noun="tickets" step={25} href={(n) => q({}, n)} />
     </>
   );
 }

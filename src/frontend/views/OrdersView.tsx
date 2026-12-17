@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AutoRefresh from "@/frontend/components/orders/AutoRefresh";
+import ShowMore from "@/frontend/components/ui/ShowMore";
 import { formatRupees } from "@/shared/format";
 import { STATUS_LABEL } from "@/shared/order-labels";
 import { STORE_TIME_ZONE, dayWord } from "@/shared/rules/time";
@@ -8,12 +9,12 @@ import type { OrderSummary } from "@/shared/types/orders";
 const dayText = (d: Date) => new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(d); // a stored calendar date
 const when = (d: Date) => new Intl.DateTimeFormat("en-IN", { timeZone: STORE_TIME_ZONE, day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).format(d);
 
-export default function OrdersView({ orders }: { orders: OrderSummary[] }) {
+export default function OrdersView({ orders, total }: { orders: OrderSummary[]; total: number; limit: number }) {
   return (
     <div className="in page">
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> › <span aria-current="page">Orders</span></nav>
       {orders.some((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED" && !o.scheduledFor) && <AutoRefresh />}
-      <div className="ttl"><h1>Your orders</h1></div>
+      <div className="ttl"><h1>Your orders</h1><p>Newest first, by the day you placed them.</p></div>
       {orders.length === 0 ? (
         <div className="card pad" style={{ textAlign: "center", padding: "40px 20px", marginTop: 18 }}>
           <h2 style={{ fontSize: 26 }}>No orders yet</h2>
@@ -39,6 +40,7 @@ export default function OrdersView({ orders }: { orders: OrderSummary[] }) {
           ))}
         </ul>
       )}
+      <ShowMore shown={orders.length} total={total} noun="orders" href={(n) => `/orders?limit=${n}`} />
     </div>
   );
 }

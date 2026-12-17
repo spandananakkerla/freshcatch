@@ -26,6 +26,7 @@ export interface AdminStockRow {
 
 export interface AdminOrderRow {
   id: number;
+  storeName: string;
   createdAt: Date;
   customer: string;
   status: OrderStatusKey;

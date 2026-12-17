@@ -1,11 +1,12 @@
 import Link from "next/link";
+import ShowMore from "@/frontend/components/ui/ShowMore";
 import { STORE_TIME_ZONE } from "@/shared/rules/time";
 import type { TicketSummary } from "@/shared/types/support";
 
 const when = (d: Date) => new Intl.DateTimeFormat("en-IN", { timeZone: STORE_TIME_ZONE, day: "numeric", month: "short", year: "numeric" }).format(d);
 const STATUS: Record<TicketSummary["status"], string> = { OPEN: "Open", IN_PROGRESS: "In progress", RESOLVED: "Resolved", CLOSED: "Closed" };
 
-export default function SupportView({ tickets }: { tickets: TicketSummary[] }) {
+export default function SupportView({ tickets, total }: { tickets: TicketSummary[]; total: number; limit: number }) {
   return (
     <div className="in page">
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> › <span aria-current="page">Support tickets</span></nav>
@@ -24,11 +25,12 @@ export default function SupportView({ tickets }: { tickets: TicketSummary[] }) {
                 <b style={{ fontSize: 18 }}><Link href={`/support/${t.id}`}>Ticket #{t.id}: {t.summary}</Link></b>
                 <p className="muted" style={{ fontSize: 14 }}>{when(t.createdAt)}{t.orderId ? <> · <Link href={`/orders/${t.orderId}`} className="lk">Order #{t.orderId}</Link></> : null}</p>
               </div>
-              <div className="ordright"><Link href={`/support/${t.id}`} className="lk">Open ›</Link> <span className={`pill ${t.status === "RESOLVED" || t.status === "CLOSED" ? "ok" : "info"}`}><i />{STATUS[t.status]}</span></div>
+              <div className="ordright"><Link href={`/support/${t.id}`} className="lk">View ›</Link> <span className={`pill ${t.status === "RESOLVED" || t.status === "CLOSED" ? "ok" : "info"}`}><i />{STATUS[t.status]}</span></div>
             </li>
           ))}
         </ul>
       )}
+      <ShowMore shown={tickets.length} total={total} noun="tickets" href={(n) => `/support?limit=${n}`} />
     </div>
   );
 }
