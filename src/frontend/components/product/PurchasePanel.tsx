@@ -39,7 +39,8 @@ export default function PurchasePanel({ category, slug, cuts, stockState, logged
   const cut = cuts.find((c) => c.id === cutId) ?? firstAvailable;
   const noStore = stockState === "UNKNOWN";
   const soldOut = !noStore && (stockState === "SOLD_OUT" || !cut.available);
-  const packOk = (g: number) => noStore || g <= cut.maxNetG;
+  // When today's stock is gone the order is for tomorrow, which today's board does not limit, so every pack size can be chosen.
+  const packOk = (g: number) => noStore || soldOut || g <= cut.maxNetG;
   // If the chosen pack is no longer possible for this cut, fall back to the largest pack that is.
   const effectiveNet = packOk(netG) ? netG : ([...PACK_SIZES_G].reverse().find(packOk) ?? 250);
 
