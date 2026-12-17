@@ -13,6 +13,7 @@ export default function AdminDashboardView({ data, storeName, email }: { data: D
         <div className="card kpi"><small>Still to deliver</small><b>{active}</b></div>
         <div className="card kpi"><small>Sales today</small><b>{formatRupees(data.todayRevenuePaise)}</b></div>
         <div className="card kpi"><small>Booked for tomorrow</small><b>{data.scheduledTomorrow}</b></div>
+        <Link href="/admin/support" className="card kpi"><small>Open support tickets</small><b>{data.openTickets}</b></Link>
       </div>
       {(data.needsAttention > 0 || data.noStockToday.length > 0) && (
         <section className="warnbox" role="status" style={{ marginBottom: 18 }}>

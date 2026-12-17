@@ -52,6 +52,7 @@ export interface DashboardData {
   todayTotal: number;
   todayRevenuePaise: number;
   scheduledTomorrow: number;
+  openTickets: number;
   needsAttention: number;
   slotFill: { label: string; booked: number; capacity: number }[];
   lowStock: { name: string; freeG: number }[];

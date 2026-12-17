@@ -245,3 +245,4 @@ table.t caption{text-align:left;padding:14px 14px 4px;font-weight:700;font-size:
 /* A checkbox with its words beside it, in the admin forms (D-119). */
 .chkrow label{display:flex;align-items:center;gap:12px;font-weight:600}
 .chkrow input[type=checkbox]{width:22px;height:22px;min-height:0;padding:0;flex:none;accent-color:var(--brand)}
+.thread{list-style:none;display:grid;gap:12px;margin:14px 0 0;padding:0}.thread .msg{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface);max-width:92%}.thread .who{display:flex;gap:10px;align-items:baseline;font-size:14px;margin-bottom:4px}.thread .msg p{margin:0;white-space:pre-wrap}.thread .mine{background:var(--selOn);margin-left:auto}.thread .team{border-color:var(--brand)}.thread .bot{background:var(--soft)}

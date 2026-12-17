@@ -13,7 +13,7 @@ export default function SupportView({ tickets }: { tickets: TicketSummary[] }) {
       {tickets.length === 0 ? (
         <div className="card pad" style={{ textAlign: "center", padding: "40px 20px", marginTop: 18 }}>
           <h2 style={{ fontSize: 26 }}>No tickets</h2>
-          <p className="muted" style={{ margin: "8px 0 16px" }}>If something goes wrong with an order, a ticket will appear here. The support assistant that raises tickets is coming soon.</p>
+          <p className="muted" style={{ margin: "8px 0 16px" }}>If something goes wrong with an order, tell Jinn, our assistant, and a ticket will appear here. You can open it to follow the conversation with our team.</p>
           <Link href="/orders" className="btn">Go to your orders</Link>
         </div>
       ) : (
@@ -21,10 +21,10 @@ export default function SupportView({ tickets }: { tickets: TicketSummary[] }) {
           {tickets.map((t) => (
             <li key={t.id} className="card pad ordcard">
               <div>
-                <b style={{ fontSize: 18 }}>Ticket #{t.id}: {t.summary}</b>
+                <b style={{ fontSize: 18 }}><Link href={`/support/${t.id}`}>Ticket #{t.id}: {t.summary}</Link></b>
                 <p className="muted" style={{ fontSize: 14 }}>{when(t.createdAt)}{t.orderId ? <> · <Link href={`/orders/${t.orderId}`} className="lk">Order #{t.orderId}</Link></> : null}</p>
               </div>
-              <div className="ordright"><span className={`pill ${t.status === "RESOLVED" || t.status === "CLOSED" ? "ok" : "info"}`}><i />{STATUS[t.status]}</span></div>
+              <div className="ordright"><Link href={`/support/${t.id}`} className="lk">Open ›</Link> <span className={`pill ${t.status === "RESOLVED" || t.status === "CLOSED" ? "ok" : "info"}`}><i />{STATUS[t.status]}</span></div>
             </li>
           ))}
         </ul>

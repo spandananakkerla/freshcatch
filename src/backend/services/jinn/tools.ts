@@ -211,8 +211,14 @@ export async function createTicket(userId: number, args: TicketArgs, source: "AG
     const today = await prisma.supportTicket.count({ where: { userId, createdAt: { gt: new Date(Date.now() - 24 * 3_600_000) } } });
     if (today >= (TRACKING_MODE === "demo" ? 20 : 8)) throw new TicketLimitError();
   }
-  const t = recent ?? (await prisma.supportTicket.create({ data: { userId, orderId, category, priority, summary, details, source } }));
-  return { ticketId: t.id, text: `Ticket TKT-${t.id} was ${recent ? "already open" : "created"} (priority ${t.priority}). The support team will review it and contact the customer. No refund or compensation has been promised.`, sources: [{ id: `TKT-${t.id}`, title: `Ticket #${t.id}`, url: "/support" }] };
+  const t = recent ?? (await prisma.supportTicket.create({
+    data: {
+      userId, orderId, category, priority, summary, details, source,
+      // The conversation starts with what the customer said and a note from Jinn, so the ticket page reads like a thread.
+      messages: { create: [{ author: "USER", body: details }, { author: "AGENT_BOT", body: "I have passed this to our support team. They will review it and reply here. You can add more details below at any time." }] },
+    },
+  }));
+  return { ticketId: t.id, text: `Ticket TKT-${t.id} was ${recent ? "already open" : "created"} (priority ${t.priority}). The support team will review it and contact the customer. No refund or compensation has been promised.`, sources: [{ id: `TKT-${t.id}`, title: `Ticket #${t.id}`, url: `/support/${t.id}` }] };
 }
 
 /** Like createTicket, but returns null when the customer has used today's ticket allowance (D-162). */
