@@ -246,7 +246,7 @@ Earlier text about "Remaining Phase 2 work" is obsolete: the style was chosen (D
 | Own ideas | Jinn and FAQ, tracker, butcher station, demo-city stores, landed time, Notify me | after |
 
 ## 5c. Environments, deployment and demo data (D-083 to D-086)
-- **Hosting:** private GitHub repo `spandananakkerla/freshcatch` (main), Vercel project (https://freshcatch-fawn.vercel.app/), Neon created through the Vercel integration.
+- **Hosting:** GitHub repo `spandananakkerla/freshcatch` (main; private while building, public for the evaluation), Vercel project (https://freshcatch-fawn.vercel.app/), Neon created through the Vercel integration.
 - **Two databases:** production (host `ep-quiet-moon`, connected to Vercel Production and Preview) and `freshcatch-dev` (host `ep-jolly-moon`, for local work). Neon branches were not available in the owner's Vercel-managed console.
 - **Env files:** `.env` = dev database and local settings, the only file Next and the Prisma CLI read. `.env.local` must not exist: Next loads it before `.env`, and it once held the live URL so the local app wrote to live. `.env.prod` = production string only, read only by the planned demo-data script. Nothing secret is committed. Before running the app or any script, compare the database hosts in every env file.
 - **Schema on deploy:** `scripts/vercel-build.mjs` (npm script `vercel-build`) runs `prisma migrate deploy` only for Production builds and prints the host first. Preview builds never migrate. The Vercel Build Command override must stay empty.
