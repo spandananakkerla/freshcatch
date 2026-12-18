@@ -125,6 +125,23 @@ Not covered yet: "Use my location" (needs a browser permission prompt), the invo
 
 Data left on the live database by these checks: demo customer orders 2 to 5 (one delivered, three cancelled), one review on Country Chicken, one hidden test product (Test Kingfish) with 3 kg of stock.
 
+### Live re-test, 2026-12-18 (production, after the last deploy)
+66 checks against https://freshcatch-fawn.vercel.app/ with the seeded demo customer, calling the same pages and APIs the buttons call. These checks only read data or send requests that must be refused, so no orders, tickets or stock were created on the live site (placing, declining and cancelling orders were last run live on 2026-12-17 and on the dev copy since). 66 of 66 pass.
+
+| Area | What was checked | Result |
+|---|---|---|
+| Access | Logged-out visitors are sent to login from Cart, Checkout, Orders, an order, Support, Account and all eight admin pages; a customer typing an admin address is sent home; a wrong password does not log in | Pass |
+| Admin actions | Add stock, add product, categories, settings, order status and picture upload: 401 logged out, 403 for a customer | Pass |
+| Ownership | Another customer's order and its invoice are "not found"; cancelling a missing order is refused; cancelling logged out is 401 | Pass |
+| Signup, cart, checkout | A 3-character password, a 300 g weight, quantity 999 and a cut that does not exist are refused; checkout and cart logged out are 401 | Pass |
+| Pages | Home, About, Privacy (cookie text), FAQ, Accessibility, Login, Signup load; robots and sitemap (with About and products); home order is trust strip, cooking box, categories | Pass |
+| Cooking box | Too-short dish and no location are refused; "chicken biryani" gives a recipe and a basket; "paneer biryani" is not planned | Pass |
+| Category photos and board | Four category cards with real photos; landed times differ per product (05:30 to 07:00 IST) | Pass |
+| Reviews | Tiger Prawns and Pomfret show a summary box; Broiler Chicken has none (kept for the live demo); rating 0 and logged-out reviews are refused | Pass |
+| Jinn (AI mode) | A Hinglish price question gets prices with a source; "where is my order" asks which number; a named own order is answered; an order that is not theirs is declined without details; a general illness remark gets no ticket; a complaint asks which order first; an injection attempt and an unsold item (eggs) are declined; a 900-character message is cut to 500 | Pass |
+
+Known small edge: an order number of 8 or more digits is not read as an order number, so Jinn asks which order the customer means (harmless; nothing is revealed).
+
 ## Test cards (for the demo presenter, not shown on the site)
 Card payments are simulated. In the card form use any name, any future expiry (for example 12/30) and any 3 digit CVV:
 - `4111 1111 1111 1111` succeeds.
