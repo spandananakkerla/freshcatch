@@ -8,6 +8,7 @@ export const PERMISSIONS: Record<string, readonly [string, string, string]> = {
   "orders.view": ["Orders", "See orders", "The list, the details and the invoice."],
   "orders.update": ["Orders", "Move orders through the stages", "Confirmed to Delivered. Delivering uses the reserved stock."],
   "orders.cancel": ["Orders", "Cancel orders", "Returns the stock and the slot place and refunds the payment."],
+  "finance.view": ["Finance", "See payments, refunds and the GST report", "Every payment and refund, cash on delivery to collect, and GST by code. Includes the CSV downloads."],
   "stock.view": ["Stock", "See daily stock", "What is in the store and what is reserved."],
   "stock.adjust": ["Stock", "Add, correct and write off stock", "Changes what customers see on the Catch Board."],
   "products.view": ["Catalogue", "See products and prices", ""],
@@ -66,6 +67,7 @@ export const can = (permissions: readonly string[], key: string): boolean => per
 export const PAGE_PERMISSION: Record<string, string | null> = {
   "/admin": null,
   "/admin/orders": "orders.view",
+  "/admin/finance": "finance.view",
   "/admin/packing": "orders.update",
   "/admin/support": "tickets.view",
   "/admin/reviews": "reviews.view",

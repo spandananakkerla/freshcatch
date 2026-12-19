@@ -10,6 +10,7 @@ const ITEMS: Array<{ href: string; label: string; exact?: boolean }> = [
   { href: "/admin", label: "Dashboard", exact: true },
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/packing", label: "Packing" },
+  { href: "/admin/finance", label: "Payments and GST" },
   { href: "/admin/support", label: "Support tickets" },
   { href: "/admin/customers", label: "Customers" },
   { href: "/admin/reviews", label: "Reviews" },
