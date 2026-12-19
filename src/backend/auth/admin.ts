@@ -44,6 +44,7 @@ export async function adminApiGuard(opts: { permission?: string } = {}): Promise
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Please log in." }, { status: 401 });
   if (user.role !== "ADMIN") return NextResponse.json({ error: "Admins only." }, { status: 403 });
+  if (!user.adminActive) return NextResponse.json({ error: "Your admin access is switched off. Ask an owner." }, { status: 403 });
   const ctx = await getAdminContext(user.id);
   if (opts.permission && !can(ctx.permissions, opts.permission)) return NextResponse.json({ error: "Your role does not allow this." }, { status: 403 });
   return { user, ctx };

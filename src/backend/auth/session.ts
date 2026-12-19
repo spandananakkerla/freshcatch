@@ -13,7 +13,7 @@ export const getCurrentUser = cache(async () => {
   const session = await getServerSession(authOptions);
   const id = session?.user?.id;
   if (!id) return null;
-  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, name: true, email: true, phone: true, role: true, adminLevel: true } });
+  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, name: true, email: true, phone: true, role: true, adminLevel: true, adminActive: true } });
   return user;
 });
 
@@ -25,6 +25,6 @@ export async function requireUser(returnTo: string) {
 
 export async function requireAdmin() {
   const user = await requireUser("/admin");
-  if (user.role !== "ADMIN") redirect("/");
+  if (user.role !== "ADMIN" || !user.adminActive) redirect("/"); // a deactivated admin is treated like a customer (D-192)
   return user;
 }

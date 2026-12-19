@@ -1,3 +1,4 @@
+import bcrypt from "bcryptjs";
 import { prisma } from "@/backend/db/client";
 import { audit } from "@/backend/services/admin/audit";
 import { AdminError } from "@/backend/services/admin/catalogue";
@@ -11,13 +12,25 @@ import type { AdminRoleRow, AdminStore, AdminTeamData } from "@/shared/types/adm
 
 type Actor = { id: number; email: string; isOwner: boolean };
 
+/** Every team or role change asks the person making it for their own password again (D-192). Only wrong passwords count against the limit: 8 in 10 minutes. */
+const wrongTries = new Map<number, number[]>();
+export async function checkActorPassword(actorId: number, password: string): Promise<void> {
+  const recent = (wrongTries.get(actorId) ?? []).filter((t) => Date.now() - t < 10 * 60_000);
+  if (recent.length >= 8) throw new AdminError("Too many wrong passwords. Please wait a few minutes.", 429);
+  const me = await prisma.user.findUnique({ where: { id: actorId }, select: { passwordHash: true } });
+  if (!me || !(await bcrypt.compare(password, me.passwordHash))) {
+    wrongTries.set(actorId, [...recent, Date.now()]);
+    throw new AdminError("That password is not right. Nothing was changed.", 403);
+  }
+}
+
 /** The role an admin holds, as "owner", "manager" ... or "custom:7". An admin with no role yet falls back to their old level. */
 const roleRefOf = (u: { adminRoleKey: string | null; customRoleId: number | null; adminLevel: string }): string =>
   u.customRoleId ? `custom:${u.customRoleId}` : u.adminRoleKey && systemRole(u.adminRoleKey) ? u.adminRoleKey : roleKeyForOldLevel(u.adminLevel);
 
 export async function getTeam(): Promise<AdminTeamData> {
   const [users, stores, customs] = await Promise.all([
-    prisma.user.findMany({ where: { role: "ADMIN" }, orderBy: { id: "asc" }, select: { id: true, name: true, email: true, adminLevel: true, adminRoleKey: true, customRoleId: true, createdAt: true, storeAccess: { select: { darkStoreId: true } } } }),
+    prisma.user.findMany({ where: { role: "ADMIN" }, orderBy: { id: "asc" }, select: { id: true, name: true, email: true, adminLevel: true, adminRoleKey: true, customRoleId: true, adminActive: true, createdAt: true, storeAccess: { select: { darkStoreId: true } } } }),
     prisma.darkStore.findMany({ where: { active: true }, orderBy: { id: "asc" }, select: { id: true, name: true, city: true } }),
     prisma.adminRole.findMany({ orderBy: { name: "asc" }, include: { permissions: { select: { permission: true } } } }),
   ]);
@@ -29,7 +42,7 @@ export async function getTeam(): Promise<AdminTeamData> {
     const role = roleRefOf(u);
     const row = roles.find((r) => r.ref === role);
     if (row) row.members++;
-    return { id: u.id, name: u.name, email: u.email, role, roleName: row?.name ?? "Admin", storeIds: u.storeAccess.map((s) => s.darkStoreId).sort((a, b) => a - b), joined: u.createdAt };
+    return { id: u.id, name: u.name, email: u.email, role, roleName: row?.name ?? "Admin", active: u.adminActive, storeIds: u.storeAccess.map((s) => s.darkStoreId).sort((a, b) => a - b), joined: u.createdAt };
   });
   return { members, stores: stores as AdminStore[], roles };
 }
@@ -51,7 +64,7 @@ async function resolveRole(tx: Tx, ref: string, actor: Actor): Promise<{ data: {
   return { data: { adminRoleKey: null, customRoleId: role.id, adminLevel: "STORE" }, isOwner: false, label: role.name };
 }
 
-const ownerWhere = { role: "ADMIN" as const, customRoleId: null, OR: [{ adminRoleKey: "owner" }, { adminRoleKey: null, adminLevel: "HEAD" as const }] };
+const ownerWhere = { role: "ADMIN" as const, adminActive: true, customRoleId: null, OR: [{ adminRoleKey: "owner" }, { adminRoleKey: null, adminLevel: "HEAD" as const }] };
 
 /** Gives an admin another role and stores, or removes their admin access (role null). */
 export async function changeMember(actor: Actor, input: { userId: number; role: string | null; storeIds: number[] }): Promise<void> {
@@ -140,5 +153,20 @@ export async function deleteRole(actor: Actor, id: number): Promise<void> {
     if (role.permissions.some((p) => p.permission === "team.manage") && !actor.isOwner) throw new AdminError("Only an owner can delete a role that includes the Team permission.", 403);
     await tx.adminRole.delete({ where: { id } });
     await audit(tx, actor.email, "ROLE_DELETE", "AdminRole", id, { name: role.name }, undefined);
+  });
+}
+
+/** Switches an admin's portal access off or on without changing their role or stores. An owner can be switched off only while another active owner remains. */
+export async function setMemberActive(actor: Actor, input: { userId: number; active: boolean }): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const t = await tx.user.findFirst({ where: { id: input.userId, role: "ADMIN" }, select: { id: true, adminLevel: true, adminRoleKey: true, customRoleId: true, adminActive: true } });
+    if (!t) throw new AdminError("That admin was not found.", 404);
+    if (t.adminActive === input.active) return;
+    if (!input.active) {
+      const problem = teamChangeProblem({ actorId: actor.id, actorIsOwner: actor.isOwner, targetId: t.id, targetIsOwner: roleRefOf(t) === "owner", ownerCount: await tx.user.count({ where: ownerWhere }), newIsOwner: false, storeCount: 1 });
+      if (problem) throw new AdminError(problem, 409);
+    } else if (roleRefOf(t) === "owner" && !actor.isOwner) throw new AdminError("Only an owner can switch an owner back on.", 403);
+    await tx.user.update({ where: { id: t.id }, data: { adminActive: input.active } });
+    await audit(tx, actor.email, "ADMIN_LEVEL", "User", t.id, { access: t.adminActive ? "on" : "off" }, { access: input.active ? "on" : "off" });
   });
 }

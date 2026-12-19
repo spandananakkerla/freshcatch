@@ -99,7 +99,7 @@ export interface AdminAuditRow {
 }
 
 /** One admin account on the Team page (D-189). */
-export interface AdminTeamRow { id: number; name: string; email: string; role: string; roleName: string; storeIds: number[]; joined: Date }
+export interface AdminTeamRow { id: number; name: string; email: string; role: string; roleName: string; active: boolean; storeIds: number[]; joined: Date }
 /** A role as shown on the Roles screen. `ref` is "owner", "manager" ... or "custom:7". */
 export interface AdminRoleRow { ref: string; name: string; description: string; system: boolean; permissions: string[]; members: number }
 export interface AdminTeamData { members: AdminTeamRow[]; stores: AdminStore[]; roles: AdminRoleRow[] }

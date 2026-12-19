@@ -152,6 +152,7 @@ model User {
   adminRoleKey String?    // the built-in role of an admin: owner, manager, operator, catalogue, support or viewer (D-190)
   customRoleId Int?       // or a role made in the portal
   customRole   AdminRole? @relation(fields: [customRoleId], references: [id], onDelete: Restrict)
+  adminActive  Boolean    @default(true) // false switches an admin's portal access off without removing their role or stores (D-192)
   createdAt    DateTime @default(now())
 
   addresses    Address[]
