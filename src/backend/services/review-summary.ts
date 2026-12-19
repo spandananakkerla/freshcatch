@@ -60,7 +60,7 @@ async function aiSummary(reviews: SummaryReview[], feedback?: string): Promise<S
  * otherwise, or when the AI fails, the rule-based summary is used and labelled as such.
  */
 export async function refreshSummary(productId: number, opts: { ai: boolean }): Promise<"none" | "rule" | "ai" | "kept"> {
-  const rows = await prisma.review.findMany({ where: { productId }, orderBy: { createdAt: "desc" }, select: { rating: true, text: true } });
+  const rows = await prisma.review.findMany({ where: { productId, hidden: false }, orderBy: { createdAt: "desc" }, select: { rating: true, text: true } });
   if (rows.length < 3) {
     await prisma.reviewSummary.deleteMany({ where: { productId } });
     return "none";

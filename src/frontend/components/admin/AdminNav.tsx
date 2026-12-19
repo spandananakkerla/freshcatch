@@ -11,6 +11,7 @@ const ITEMS: Array<{ href: string; label: string; exact?: boolean }> = [
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/support", label: "Support tickets" },
   { href: "/admin/customers", label: "Customers" },
+  { href: "/admin/reviews", label: "Reviews" },
   { href: "/admin/stock", label: "Daily stock" },
   { href: "/admin/products", label: "Products" },
   { href: "/admin/categories", label: "Categories" },

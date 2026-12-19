@@ -23,7 +23,7 @@ async function deliveredItemId(userId: number, productId: number): Promise<numbe
 /** Ratings, reviews and the summary of a product, plus whether this visitor may write one. */
 export async function getProductReviews(productId: number, userId: number | null): Promise<ProductReviews> {
   const [rows, summaryRow, delivered] = await Promise.all([
-    prisma.review.findMany({ where: { productId }, orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } } } }),
+    prisma.review.findMany({ where: { productId, hidden: false }, orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } } } }),
     prisma.reviewSummary.findUnique({ where: { productId } }),
     userId ? deliveredItemId(userId, productId) : Promise.resolve(null),
   ]);

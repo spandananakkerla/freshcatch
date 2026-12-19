@@ -17,6 +17,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   TICKET_STATUS: "Support ticket status changed",
   TICKET_REPLY: "Support ticket reply",
   ADMIN_LEVEL: "Admin role or stores changed",
+  REVIEW_HIDE: "Review hidden",
+  REVIEW_SHOW: "Review shown again",
   ROLE_CREATE: "Role created",
   ROLE_UPDATE: "Role changed",
   ROLE_DELETE: "Role deleted",

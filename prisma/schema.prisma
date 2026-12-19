@@ -605,6 +605,10 @@ model Review {
   text        String? // up to 500 characters
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  hidden       Boolean   @default(false) // hidden by staff (D-194): not shown in the shop and not counted in the rating or the summary
+  hiddenReason String?
+  hiddenAt     DateTime?
+  hiddenBy     String?   // the admin's email
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
