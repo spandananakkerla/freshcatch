@@ -18,6 +18,7 @@ export default function AdminStockView({ rows, storeName, isDemo }: { rows: Admi
           <li><b>In store:</b> the stock physically in the store right now.</li>
           <li><b>Reserved for orders:</b> the part of it already set aside for customers who have ordered but not yet received their order.</li>
           <li><b>Available:</b> what is left for new orders (in store minus reserved).</li>
+          <li><b>Board shows up to:</b> the weight customers can buy, after trimming. Stock here is counted as received (raw); the board shows available stock times the best cut&apos;s yield, so it is always less. A cut with a lower yield takes more stock per kg ordered.</li>
           <li><b>Remove spoiled stock:</b> takes stock that has spoiled or gone missing off the list so the numbers stay true. Reserved stock cannot be removed.</li>
         </ul>
       </details>
@@ -38,6 +39,7 @@ export default function AdminStockView({ rows, storeName, isDemo }: { rows: Admi
             <h2 id={`p-${r.productId}`}>{r.name} <span className="muted" style={{ fontSize: 15, fontWeight: 400 }}>{CATEGORY_LABELS[r.category]}</span></h2>
             <p>
               <b>{formatWeight(r.freeG)}</b> available · {formatWeight(r.reservedG)} reserved for orders · {formatWeight(r.onHandG)} in store
+              {r.freeG > 0 ? <> · <span title="What customers see on the Catch Board: available stock after trimming, for the cut with the best yield.">board shows up to <b>{formatWeight(r.boardNetG)}</b></span></> : null}
               {r.tomorrowDemandG > 0 ? <> · <b>{formatWeight(r.tomorrowDemandG)}</b> needed for later</> : null}
             </p>
           </div>
