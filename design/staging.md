@@ -15,8 +15,9 @@ feature/<name>  ──►  develop  ──►  main
 
 1. **Neon**: in the Singapore project, create a database named `freshcatch_staging` (same project and role as `neondb` and `freshcatch_dev`). Copy its pooled and direct connection strings. Do not paste them in chat.
 2. **Vercel, Settings, Environment Variables**: add these for **Preview**, and set the branch filter to **develop** (so other branches never get them):
-   - `DATABASE_URL`: the pooled string of `freshcatch_staging`
-   - `DIRECT_DATABASE_URL`: the direct string of `freshcatch_staging`
+   - `APP_DATABASE_URL`: the pooled string of `freshcatch_staging`
+   - `APP_DIRECT_DATABASE_URL`: the direct string of `freshcatch_staging`
+   (the `APP_` names, not `DATABASE_URL`: Vercel locks the Neon connection's own `DATABASE_URL`, D-121. Set both or neither.)
    - `NEXTAUTH_SECRET`: a different random value from production
    - `NEXTAUTH_URL`: the staging address (step 4)
    - `ANTHROPIC_API_KEY`: optional; leave it out and every AI feature uses its labelled fallback
@@ -26,7 +27,7 @@ feature/<name>  ──►  develop  ──►  main
    (exit 1 means "build"). Feature branches then cost no build minutes.
 4. **The staging link**: Vercel gives `develop` its own address automatically, like `freshcatch-git-develop-<team>.vercel.app`. For a tidier one, Settings, Domains, add a domain such as `staging.<yours>` and assign it to the `develop` branch. If preview protection is on, only logged-in team members can open it; keep that on unless you want to share the link.
 5. **First staging build**: push `develop` (or press Redeploy on it). The build runs the migrations on the staging database only (it refuses any database not named `freshcatch_staging`, and always refuses `neondb`). Then load the demo data from your own terminal after a host check:
-   - `DATABASE_URL` set to the staging string in that terminal, then `npx tsx prisma/seed.ts ep-fragrant --force`, then `npx tsx prisma/seed-demo.ts ep-fragrant --database freshcatch_staging --apply`
+   - `DATABASE_URL` set in that terminal to the staging string, then `npx tsx prisma/seed.ts ep-fragrant --force`, then `npx tsx prisma/seed-demo.ts ep-fragrant --database freshcatch_staging --apply`
    - give an admin a role: `npx tsx prisma/set-admin-role.ts ep-fragrant <email> owner --database freshcatch_staging --apply` (the person signs up on the staging site first)
 
 ## Every day
