@@ -14,6 +14,7 @@ export const PERMISSIONS: Record<string, readonly [string, string, string]> = {
   "products.edit": ["Catalogue", "Add and edit products, prices and photos", "Price changes show in the shop at once."],
   "categories.edit": ["Catalogue", "Edit the categories", "Photos, order and descriptions on the home page."],
   "customers.view": ["Customers", "See customers", "Names, emails and phone numbers."],
+  "customers.contacts": ["Customers", "See full phone, email and address", "Without this they are partly hidden, and customers cannot be searched by email or phone."],
   "scope.all_stores": ["Customers", "See the customers and tickets of every store", "Without this, only those of the person's own stores."],
   "tickets.view": ["Support", "See support tickets", ""],
   "tickets.reply": ["Support", "Reply to tickets and change their status", "Replies show to the customer."],
@@ -34,9 +35,9 @@ export interface SystemRole { key: string; name: string; description: string; pe
 export const SYSTEM_ROLES: readonly SystemRole[] = [
   { key: "owner", name: "Owner", description: "Everything, including the team, roles and settings.", permissions: ALL_PERMISSIONS },
   { key: "manager", name: "Manager", description: "Runs the stores day to day. Cannot manage the team or change settings.", permissions: but("team.manage", "settings.edit") },
-  { key: "operator", name: "Store operator", description: "Works in their own stores: orders, stock, and the customers and tickets of those stores.", permissions: ["orders.view", "orders.update", "orders.cancel", "stock.view", "stock.adjust", "customers.view", "tickets.view", "tickets.reply"] },
+  { key: "operator", name: "Store operator", description: "Works in their own stores: orders, stock, and the customers and tickets of those stores.", permissions: ["orders.view", "orders.update", "orders.cancel", "stock.view", "stock.adjust", "customers.view", "customers.contacts", "tickets.view", "tickets.reply"] },
   { key: "catalogue", name: "Catalogue", description: "Looks after products, prices, categories and stock. No customers or orders.", permissions: ["products.view", "products.edit", "categories.edit", "stock.view", "stock.adjust"] },
-  { key: "support", name: "Support", description: "Helps customers in every store: tickets, customers, orders and Jinn traces. Cannot change prices or stock.", permissions: ["orders.view", "customers.view", "scope.all_stores", "tickets.view", "tickets.reply", "chats.view"] },
+  { key: "support", name: "Support", description: "Helps customers in every store: tickets, customers, orders and Jinn traces. Cannot change prices or stock.", permissions: ["orders.view", "customers.view", "customers.contacts", "scope.all_stores", "tickets.view", "tickets.reply", "chats.view"] },
   { key: "viewer", name: "Viewer", description: "Read only: sales, orders, stock, products, customers and tickets.", permissions: ["overview.revenue", "orders.view", "stock.view", "products.view", "customers.view", "tickets.view"] },
 ];
 

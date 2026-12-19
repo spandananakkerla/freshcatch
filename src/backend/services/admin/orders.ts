@@ -1,4 +1,5 @@
 import { prisma } from "@/backend/db/client";
+import { maskAddress, maskEmail, maskPhone } from "@/shared/rules/mask";
 import { audit } from "@/backend/services/admin/audit";
 import { AdminError } from "@/backend/services/admin/catalogue";
 import { orderDetailInclude, toOrderDetail } from "@/backend/services/orders";
@@ -35,7 +36,7 @@ function nextStep(status: OrderStatusKey): OrderStatusKey | null {
   return i >= 0 && i < FLOW.length - 1 ? FLOW[i + 1] : null;
 }
 
-export async function getAdminOrder(storeIds: number[], orderId: number): Promise<AdminOrderDetail | null> {
+export async function getAdminOrder(storeIds: number[], orderId: number, full = true): Promise<AdminOrderDetail | null> {
   const o = await prisma.order.findFirst({ where: { id: orderId, darkStoreId: { in: storeIds } }, include: { ...orderDetailInclude, user: { select: { name: true, email: true, phone: true } } } });
   if (!o) return null;
   const detail = toOrderDetail(o);
@@ -43,7 +44,9 @@ export async function getAdminOrder(storeIds: number[], orderId: number): Promis
   const waiting = o.stockPending && next && FLOW.indexOf(next) > FLOW.indexOf("CONFIRMED");
   return {
     ...detail,
-    customer: o.user,
+    // Without "customers.contacts" the contact details are partly hidden before they leave the server (D-193).
+    address: full ? detail.address : { ...detail.address, line1: maskAddress(detail.address.line1), phone: detail.address.phone ? maskPhone(detail.address.phone) : null },
+    customer: full ? o.user : { name: o.user.name, email: maskEmail(o.user.email), phone: o.user.phone ? maskPhone(o.user.phone) : null },
     stockPending: o.stockPending,
     slotDay: o.slotInstance.date,
     nextStatus: next,

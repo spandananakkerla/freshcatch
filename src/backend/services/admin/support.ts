@@ -1,4 +1,5 @@
 import { prisma } from "@/backend/db/client";
+import { maskEmail } from "@/shared/rules/mask";
 import { audit } from "@/backend/services/admin/audit";
 import { AdminError } from "@/backend/services/admin/catalogue";
 import { COMMENT_MAX, COMMENT_MIN, ticketInclude, toTicketDetail } from "@/backend/services/support";
@@ -25,9 +26,11 @@ export async function listAdminTickets(f: TicketFilter, limit: number, scope: nu
   })) };
 }
 
-export async function getAdminTicket(ticketId: number, scope: number[] | null = null): Promise<TicketDetail | null> {
+export async function getAdminTicket(ticketId: number, scope: number[] | null = null, full = true): Promise<TicketDetail | null> {
   const t = await prisma.supportTicket.findFirst({ where: { id: ticketId, ...ticketScope(scope) }, include: ticketInclude });
-  return t ? toTicketDetail(t) : null;
+  if (!t) return null;
+  const detail = toTicketDetail(t);
+  return full || !detail.customerEmail ? detail : { ...detail, customerEmail: maskEmail(detail.customerEmail) }; // D-193
 }
 
 /** A reply from the support team. A reply on an open ticket moves it to In progress. */
