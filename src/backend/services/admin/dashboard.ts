@@ -7,7 +7,7 @@ import { slotLabel } from "@/shared/rules/slots";
 import { addDays, istToday } from "@/shared/rules/time";
 import type { DashboardData } from "@/shared/types/admin";
 
-export async function getDashboard(storeId: number): Promise<DashboardData> {
+export async function getDashboard(storeId: number, scope: number[] | null = null): Promise<DashboardData> {
   const today = istToday();
   const [todays, scheduledTomorrow, needsAttention, instances, stock] = await Promise.all([
     prisma.order.findMany({ where: { darkStoreId: storeId, slotInstance: { date: today } }, select: { status: true, totalPaise: true } }),
@@ -27,7 +27,7 @@ export async function getDashboard(storeId: number): Promise<DashboardData> {
     const kept = rows.filter((o) => o.status !== "CANCELLED");
     return { label: dayLabel.format(day), orders: kept.length, cancelled: rows.length - kept.length, revenuePaise: kept.reduce((s, o) => s + o.totalPaise, 0) };
   });
-  const [openTickets, cust] = await Promise.all([countOpenTickets(), customerCounts()]);
+  const [openTickets, cust] = await Promise.all([countOpenTickets(scope), customerCounts(scope)]);
   const todayByStatus: DashboardData["todayByStatus"] = {};
   let revenue = 0;
   for (const o of todays) {

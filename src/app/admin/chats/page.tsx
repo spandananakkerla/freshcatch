@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import AdminChatsView from "@/frontend/views/admin/AdminChatsView";
-import { requireAdminContext } from "@/backend/auth/admin";
+import { requireHeadAdminContext } from "@/backend/auth/admin";
 import { getChatTraces } from "@/backend/services/admin/chat-traces";
 
 export const metadata: Metadata = { title: "Admin: Jinn traces", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 export default async function AdminChatsPage({ searchParams }: { searchParams: Promise<{ verdict?: string; mode?: string; days?: string }> }) {
-  const { ctx } = await requireAdminContext();
+  const { ctx } = await requireHeadAdminContext();
   if (!ctx.current) return null;
   const q = await searchParams;
   const verdict = ["ok", "escalate", "refuse"].includes(q.verdict ?? "") ? q.verdict : undefined;

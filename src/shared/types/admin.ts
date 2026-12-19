@@ -5,7 +5,9 @@ import type { OrderDetail } from "./orders";
 // Data shapes for the admin portal. The backend produces them and the frontend renders them.
 
 export interface AdminStore { id: number; name: string; city: string }
-export interface AdminContext { stores: AdminStore[]; current: AdminStore | null }
+export type AdminLevelKey = "HEAD" | "STORE";
+/** `level` HEAD does everything; STORE works only on the stores in `stores` (D-188). */
+export interface AdminContext { stores: AdminStore[]; current: AdminStore | null; level: AdminLevelKey }
 
 export interface AdminCutRow { id: number; cut: CutKey; pricePerKgPaise: number; yieldPercent: number; servesMin: number; servesMax: number; active: boolean; imageId: number | null }
 export interface AdminProductRow { id: number; slug: string; name: string; category: CategoryKey; active: boolean; cuts: AdminCutRow[] }

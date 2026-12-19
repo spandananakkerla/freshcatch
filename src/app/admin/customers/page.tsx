@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import AdminCustomersView from "@/frontend/views/admin/AdminCustomersView";
-import { requireAdminContext } from "@/backend/auth/admin";
+import { requireAdminContext, storeScope } from "@/backend/auth/admin";
 import { listCustomers } from "@/backend/services/admin/customers";
 import { pageLimit } from "@/shared/rules/paging";
 
@@ -8,9 +8,9 @@ export const metadata: Metadata = { title: "Admin: customers", robots: { index: 
 export const dynamic = "force-dynamic";
 
 export default async function AdminCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; limit?: string }> }) {
-  await requireAdminContext();
+  const { ctx } = await requireAdminContext();
   const sp = await searchParams;
   const q = (sp.q ?? "").slice(0, 60);
-  const { rows, total } = await listCustomers(q, pageLimit(sp.limit, 25));
+  const { rows, total } = await listCustomers(q, pageLimit(sp.limit, 25), storeScope(ctx));
   return <AdminCustomersView customers={rows} total={total} q={q} />;
 }

@@ -16,6 +16,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   ORDER_CANCEL_CUSTOMER: "Order cancelled by the customer",
   TICKET_STATUS: "Support ticket status changed",
   TICKET_REPLY: "Support ticket reply",
+  ADMIN_LEVEL: "Admin level or stores changed",
 };
 
 export const auditLabel = (action: string): string => AUDIT_LABELS[action] ?? action.toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());

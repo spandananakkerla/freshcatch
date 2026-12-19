@@ -6,10 +6,13 @@ import type { AdminTicketRow, TicketDetail, TicketPriorityKey, TicketSourceKey, 
 
 // Support tickets for the staff (D-163). A ticket belongs to a customer, not to a store, so every admin sees every ticket.
 
+// A store admin sees only the tickets of customers who have ordered from one of their stores, or tickets about an order of those stores (D-188).
+const ticketScope = (scope: number[] | null) => (scope ? { OR: [{ user: { orders: { some: { darkStoreId: { in: scope } } } } }, { order: { darkStoreId: { in: scope } } }] } : {});
+
 export interface TicketFilter { status?: TicketStatusKey; source?: TicketSourceKey; priority?: TicketPriorityKey }
 
-export async function listAdminTickets(f: TicketFilter, limit: number): Promise<{ rows: AdminTicketRow[]; total: number }> {
-  const where = { ...(f.status ? { status: f.status } : {}), ...(f.source ? { source: f.source } : {}), ...(f.priority ? { priority: f.priority } : {}) };
+export async function listAdminTickets(f: TicketFilter, limit: number, scope: number[] | null = null): Promise<{ rows: AdminTicketRow[]; total: number }> {
+  const where = { ...ticketScope(scope), ...(f.status ? { status: f.status } : {}), ...(f.source ? { source: f.source } : {}), ...(f.priority ? { priority: f.priority } : {}) };
   const [total, rows] = await Promise.all([prisma.supportTicket.count({ where }), prisma.supportTicket.findMany({
     where,
     orderBy: { id: "desc" },
@@ -22,17 +25,17 @@ export async function listAdminTickets(f: TicketFilter, limit: number): Promise<
   })) };
 }
 
-export async function getAdminTicket(ticketId: number): Promise<TicketDetail | null> {
-  const t = await prisma.supportTicket.findUnique({ where: { id: ticketId }, include: ticketInclude });
+export async function getAdminTicket(ticketId: number, scope: number[] | null = null): Promise<TicketDetail | null> {
+  const t = await prisma.supportTicket.findFirst({ where: { id: ticketId, ...ticketScope(scope) }, include: ticketInclude });
   return t ? toTicketDetail(t) : null;
 }
 
 /** A reply from the support team. A reply on an open ticket moves it to In progress. */
-export async function staffReply(ticketId: number, body: string, actor: { email: string }): Promise<void> {
+export async function staffReply(ticketId: number, body: string, actor: { email: string }, scope: number[] | null = null): Promise<void> {
   const text = body.trim();
   if (text.length < COMMENT_MIN) throw new AdminError("Please write a reply.");
   if (text.length > COMMENT_MAX) throw new AdminError(`Please keep the reply under ${COMMENT_MAX} characters.`);
-  const t = await prisma.supportTicket.findUnique({ where: { id: ticketId }, select: { status: true } });
+  const t = await prisma.supportTicket.findFirst({ where: { id: ticketId, ...ticketScope(scope) }, select: { status: true } });
   if (!t) throw new AdminError("Ticket not found.", 404);
   await prisma.$transaction(async (tx) => {
     await tx.ticketMessage.create({ data: { ticketId, author: "STAFF", body: text } });
@@ -41,8 +44,8 @@ export async function staffReply(ticketId: number, body: string, actor: { email:
   });
 }
 
-export async function setTicketStatus(ticketId: number, status: TicketStatusKey, actor: { email: string }): Promise<void> {
-  const t = await prisma.supportTicket.findUnique({ where: { id: ticketId }, select: { status: true } });
+export async function setTicketStatus(ticketId: number, status: TicketStatusKey, actor: { email: string }, scope: number[] | null = null): Promise<void> {
+  const t = await prisma.supportTicket.findFirst({ where: { id: ticketId, ...ticketScope(scope) }, select: { status: true } });
   if (!t) throw new AdminError("Ticket not found.", 404);
   if (t.status === status) return;
   await prisma.$transaction(async (tx) => {
@@ -51,6 +54,6 @@ export async function setTicketStatus(ticketId: number, status: TicketStatusKey,
   });
 }
 
-export async function countOpenTickets(): Promise<number> {
-  return prisma.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] } } });
+export async function countOpenTickets(scope: number[] | null = null): Promise<number> {
+  return prisma.supportTicket.count({ where: { ...ticketScope(scope), status: { in: ["OPEN", "IN_PROGRESS"] } } });
 }
