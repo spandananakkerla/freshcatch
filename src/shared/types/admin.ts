@@ -84,3 +84,15 @@ export interface AdminCustomerDetail extends AdminCustomerRow {
   recentOrders: { id: number; createdAt: Date; status: string; totalPaise: number; storeName: string; storeId: number }[];
   tickets: { id: number; summary: string; status: string; createdAt: Date }[];
 }
+
+/** One line of the admin Activity log: who changed what, in words, with the values before and after (D-187). */
+export interface AdminAuditRow {
+  id: number;
+  at: string; // ISO time
+  actor: string;
+  action: string;
+  label: string; // "Stock received"
+  what: string; // "Order #413"
+  link: string | null;
+  changes: Array<{ field: string; from: string | null; to: string | null }>;
+}

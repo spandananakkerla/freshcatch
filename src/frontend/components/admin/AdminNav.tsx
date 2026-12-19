@@ -13,6 +13,7 @@ const ITEMS = [
   { href: "/admin/categories", label: "Categories" },
   { href: "/admin/settings", label: "Slots and settings" },
   { href: "/admin/chats", label: "Jinn traces" },
+  { href: "/admin/activity", label: "Activity log" },
 ];
 
 export default function AdminNav() {
