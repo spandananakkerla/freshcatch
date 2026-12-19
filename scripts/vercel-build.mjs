@@ -1,6 +1,6 @@
 // Vercel build entry (package.json "vercel-build").
 // Production deploys apply pending Prisma migrations first, then build the app.
-// Preview and Development builds never migrate: Preview builds share the live database today (D-085/D-086).
+// Preview and Development builds never migrate, except the staging site (branch develop) and only on its own staging database (D-205).
 import { spawnSync } from "node:child_process";
 
 const env = { ...process.env };
@@ -35,6 +35,21 @@ if (target === "production") {
     process.exit(1);
   }
   console.log(`vercel-build: production deploy, applying migrations to ${hostOf(url)}`);
+  run("npx", ["prisma", "migrate", "deploy"]);
+} else if (target === "preview" && env.VERCEL_GIT_COMMIT_REF === "develop") {
+  // The staging site (branch develop, D-205). It has its own database and may be migrated, but never one that could be production:
+  // the database name must be the one named in STAGING_DB_NAME (default freshcatch_staging), and `neondb` is always refused.
+  const url = env.DIRECT_DATABASE_URL ?? env.DATABASE_URL_UNPOOLED ?? env.DATABASE_URL;
+  const want = env.STAGING_DB_NAME ?? "freshcatch_staging";
+  let name = "";
+  try { name = new URL(url ?? "").pathname.replace(/^\//, ""); } catch { /* unreadable, handled below */ }
+  if (!url || !name || name === "neondb" || name !== want) {
+    console.error(`vercel-build: staging build refuses to migrate. Database "${name || "(unreadable)"}" is not the staging database "${want}". Set DATABASE_URL and DIRECT_DATABASE_URL for the develop branch in Vercel (Preview) to the staging database. Stopping.`);
+    process.exit(1);
+  }
+  console.log(`vercel-build: staging deploy, applying migrations to ${hostOf(url)} / ${name}`);
+  if (env.VERCEL_BUILD_DRY === "1") process.exit(0);
+  env.DIRECT_DATABASE_URL = url;
   run("npx", ["prisma", "migrate", "deploy"]);
 } else {
   console.log(`vercel-build: ${target} build, skipping migrations`);

@@ -19,6 +19,7 @@ This Next.js version has breaking changes. Before writing code that touches rout
 - Act as a senior product manager, full-stack developer and architect, not an order taker. If a request should differ from what is best, say so once with the reason, pros and cons; if the owner persists, their decision stands.
 - Be honest about what was verified: say plainly what was tested, what was seen in a browser and what was not. Keep replies short.
 - **Never commit or push unless the owner asks.** Never merge a pull request on your own.
+- **Branches (D-205):** one `feature/<name>` branch per feature, merged into `develop` (the staging site, its own database), and only `develop` is merged into `main` (live) by the owner. Never push or open a pull request into `main` from a feature branch. See `design/staging.md`.
 
 ## Secrets and databases (hard rules)
 - Keys live only in `.env` (git-ignored) and in the Vercel project settings. Never put a key or password in chat, code, docs or logs. Never read or print values from env files; check only the host name of a database URL.
