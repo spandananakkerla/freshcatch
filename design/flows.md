@@ -102,7 +102,9 @@ Delivered orders are written without further stock change. Every stage change is
 | Item | Rule |
 |---|---|
 | Who can enter | The admin role, checked on the server for every admin page and API call, even if the address is typed; a customer is sent home |
-| Which stores | An admin works in the stores assigned to them and can switch between them; stock, slots, orders and tickets are per store |
+| Roles and permissions (D-190) | Each admin holds one role, a set of ticked permissions (for example `orders.cancel`, `stock.adjust`, `products.edit`, `team.manage`). Six built-in roles (Owner, Manager, Store operator, Catalogue, Support, Viewer) live in code; an owner can make more on the Team and roles page and tick any permissions. The menu, every page and every API call check the same keys. A page the role does not allow sends the person back to the dashboard with a notice. Sales figures need `overview.revenue` |
+| Which stores | Each admin is assigned to stores and can switch between them; stock, slots and orders are per store. Customers and tickets are limited to the admin's stores unless the role holds `scope.all_stores` |
+| Safety rules | Nobody changes their own role; only an owner gives, changes or removes the Owner role; at least one owner always remains; everyone except an owner needs a store; a role in use cannot be deleted; only an owner can put `team.manage` in a role |
 | Dashboard figures | "Orders today", "Sales today" (cancelled orders are not counted), slot bookings, 7-day table by delivery day, low-stock list, all per store |
 | Audit | Admin actions record who changed what, with before and after values (`AuditLog`) |
 

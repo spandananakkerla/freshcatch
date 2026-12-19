@@ -3,19 +3,21 @@ import { formatRupees, formatWeight } from "@/shared/format";
 import { STATUS_LABEL, type OrderStatusKey } from "@/shared/order-labels";
 import type { DashboardData } from "@/shared/types/admin";
 
-export default function AdminDashboardView({ data, storeName, email }: { data: DashboardData; storeName: string; email: string }) {
+export default function AdminDashboardView({ data, storeName, email, perms, denied = false, roleName }: { data: DashboardData; storeName: string; email: string; perms: string[]; denied?: boolean; roleName?: string }) {
+  const showRevenue = perms.includes("overview.revenue");
   const active = data.todayTotal - (data.todayByStatus.DELIVERED ?? 0) - (data.todayByStatus.CANCELLED ?? 0);
   return (
     <>
-      <div className="ttl"><h1>Dashboard</h1><p>{storeName} · signed in as {email}</p></div>
+      <div className="ttl"><h1>Dashboard</h1><p>{storeName} · signed in as {email}{roleName ? ` · ${roleName}` : ""}</p></div>
+      {denied && <p className="warnbox" role="alert" style={{ marginBottom: 12 }}>Your role does not include that page. Ask an owner if you need it.</p>}
       <div className="kpis">
         <div className="card kpi"><small>Orders today</small><b>{data.todayTotal}</b></div>
         <div className="card kpi"><small>Still to deliver</small><b>{active}</b></div>
-        <div className="card kpi"><small>Sales today</small><b>{formatRupees(data.todayRevenuePaise)}</b></div>
+        {showRevenue && <div className="card kpi"><small>Sales today</small><b>{formatRupees(data.todayRevenuePaise)}</b></div>}
         <div className="card kpi"><small>Booked for tomorrow</small><b>{data.scheduledTomorrow}</b></div>
-        <Link href="/admin/support" className="card kpi"><small>Open support tickets</small><b>{data.openTickets}</b></Link>
-        <Link href="/admin/customers" className="card kpi"><small>Customers</small><b>{data.customers}</b></Link>
-        <Link href="/admin/customers" className="card kpi"><small>New customers (7 days)</small><b>{data.newCustomers7d}</b></Link>
+        {perms.includes("tickets.view") && <Link href="/admin/support" className="card kpi"><small>Open support tickets</small><b>{data.openTickets}</b></Link>}
+        {perms.includes("customers.view") && <Link href="/admin/customers" className="card kpi"><small>Customers</small><b>{data.customers}</b></Link>}
+        {perms.includes("customers.view") && <Link href="/admin/customers" className="card kpi"><small>New customers (7 days)</small><b>{data.newCustomers7d}</b></Link>}
       </div>
       {(data.needsAttention > 0 || data.noStockToday.length > 0) && (
         <section className="warnbox" role="status" style={{ marginBottom: 18 }}>
@@ -41,7 +43,7 @@ export default function AdminDashboardView({ data, storeName, email }: { data: D
           </div>
         </section>
       </div>
-      <section className="card pad" aria-labelledby="wk-h" style={{ marginBottom: 18 }}>
+      {showRevenue && <section className="card pad" aria-labelledby="wk-h" style={{ marginBottom: 18 }}>
         <h2 id="wk-h">Last 7 days</h2>
         <p className="muted" style={{ marginTop: 4 }}>By delivery day. Cancelled orders are not counted in sales.</p>
         <table className="t" style={{ marginTop: 10 }}>
@@ -53,7 +55,7 @@ export default function AdminDashboardView({ data, storeName, email }: { data: D
             <tr><th scope="row">Total</th><td>{data.week.reduce((s, d) => s + d.orders, 0)}</td><td>{data.week.reduce((s, d) => s + d.cancelled, 0)}</td><td><b>{formatRupees(data.week.reduce((s, d) => s + d.revenuePaise, 0))}</b></td></tr>
           </tbody>
         </table>
-      </section>
+      </section>}
       <section className="card pad" aria-labelledby="ls-h">
         <h2 id="ls-h">Running low</h2>
         {data.lowStock.length === 0 ? <p className="muted" style={{ marginTop: 8 }}>Nothing is running low.</p> : (

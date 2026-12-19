@@ -5,9 +5,8 @@ import type { OrderDetail } from "./orders";
 // Data shapes for the admin portal. The backend produces them and the frontend renders them.
 
 export interface AdminStore { id: number; name: string; city: string }
-export type AdminLevelKey = "HEAD" | "STORE";
-/** `level` HEAD does everything; STORE works only on the stores in `stores` (D-188). */
-export interface AdminContext { stores: AdminStore[]; current: AdminStore | null; level: AdminLevelKey }
+/** `permissions` are keys from src/shared/rules/permissions.ts: what this admin may do in their stores (D-190). */
+export interface AdminContext { stores: AdminStore[]; current: AdminStore | null; roleName: string; isOwner: boolean; permissions: string[] }
 
 export interface AdminCutRow { id: number; cut: CutKey; pricePerKgPaise: number; yieldPercent: number; servesMin: number; servesMax: number; active: boolean; imageId: number | null }
 export interface AdminProductRow { id: number; slug: string; name: string; category: CategoryKey; active: boolean; cuts: AdminCutRow[] }
@@ -100,5 +99,7 @@ export interface AdminAuditRow {
 }
 
 /** One admin account on the Team page (D-189). */
-export interface AdminTeamRow { id: number; name: string; email: string; level: AdminLevelKey; storeIds: number[]; joined: Date }
-export interface AdminTeamData { members: AdminTeamRow[]; stores: AdminStore[] }
+export interface AdminTeamRow { id: number; name: string; email: string; role: string; roleName: string; storeIds: number[]; joined: Date }
+/** A role as shown on the Roles screen. `ref` is "owner", "manager" ... or "custom:7". */
+export interface AdminRoleRow { ref: string; name: string; description: string; system: boolean; permissions: string[]; members: number }
+export interface AdminTeamData { members: AdminTeamRow[]; stores: AdminStore[]; roles: AdminRoleRow[] }

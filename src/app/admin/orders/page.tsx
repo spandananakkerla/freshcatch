@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import AdminOrdersView from "@/frontend/views/admin/AdminOrdersView";
-import { requireAdminContext } from "@/backend/auth/admin";
+import { requirePermission } from "@/backend/auth/admin";
 import { listAdminOrders } from "@/backend/services/admin/orders";
 import { STATUS_LABEL, type OrderStatusKey } from "@/shared/order-labels";
 import { pageLimit } from "@/shared/rules/paging";
@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Admin: orders", robots: { index: fal
 export const dynamic = "force-dynamic";
 
 export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<{ day?: string; status?: string; scope?: string; limit?: string }> }) {
-  const { ctx } = await requireAdminContext();
+  const { ctx } = await requirePermission("orders.view");
   if (!ctx.current) return null;
   const sp = await searchParams;
   const day = sp.day === "tomorrow" || sp.day === "all" ? sp.day : "today";

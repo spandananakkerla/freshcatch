@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import AdminStockView from "@/frontend/views/admin/AdminStockView";
-import { requireAdminContext } from "@/backend/auth/admin";
+import { requirePermission } from "@/backend/auth/admin";
 import { TRACKING_MODE } from "@/backend/config";
 import { getStockOverview } from "@/backend/services/admin/stock";
 
@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Admin: daily stock", robots: { index
 export const dynamic = "force-dynamic";
 
 export default async function AdminStockPage() {
-  const { ctx } = await requireAdminContext();
+  const { ctx } = await requirePermission("stock.view");
   if (!ctx.current) return null;
   return <AdminStockView rows={await getStockOverview(ctx.current.id)} storeName={ctx.current.name} isDemo={TRACKING_MODE === "demo"} />;
 }

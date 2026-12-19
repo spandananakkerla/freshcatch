@@ -6,7 +6,7 @@ import { adjustStockSchema, receiveStockSchema } from "@/backend/validation/admi
 
 // Both calls act on the store the admin is currently working in, which is checked against their assignments.
 export async function POST(req: Request) {
-  const g = await adminApiGuard();
+  const g = await adminApiGuard({ permission: "stock.adjust" });
   if (g instanceof NextResponse) return g;
   if (!g.ctx.current) return NextResponse.json({ error: "You are not assigned to any store." }, { status: 403 });
   const parsed = receiveStockSchema.safeParse(await req.json().catch(() => null));
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const g = await adminApiGuard();
+  const g = await adminApiGuard({ permission: "stock.adjust" });
   if (g instanceof NextResponse) return g;
   if (!g.ctx.current) return NextResponse.json({ error: "You are not assigned to any store." }, { status: 403 });
   const parsed = adjustStockSchema.safeParse(await req.json().catch(() => null));

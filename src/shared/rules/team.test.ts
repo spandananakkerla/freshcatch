@@ -2,35 +2,38 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { teamChangeProblem, type TeamChange } from "./team";
 
-const base: TeamChange = { actorId: 1, targetId: 2, targetIsHead: false, headCount: 2, newLevel: "STORE", storeCount: 1 };
+const base: TeamChange = { actorId: 1, actorIsOwner: true, targetId: 2, targetIsOwner: false, ownerCount: 2, newIsOwner: false, storeCount: 1 };
 
-test("a head admin may make another account a store admin with a store", () => {
+test("an owner may give another account a role with a store", () => {
   assert.equal(teamChangeProblem(base), null);
 });
 
-test("a store admin needs at least one store", () => {
+test("everyone except an owner needs a store", () => {
   assert.match(teamChangeProblem({ ...base, storeCount: 0 }) ?? "", /at least one store/);
+  assert.equal(teamChangeProblem({ ...base, newIsOwner: true, storeCount: 0 }), null);
 });
 
-test("a head admin may be made one more head admin with no store", () => {
-  assert.equal(teamChangeProblem({ ...base, newLevel: "HEAD", storeCount: 0 }), null);
+test("nobody changes their own role or stores", () => {
+  assert.match(teamChangeProblem({ ...base, targetId: 1, targetIsOwner: true }) ?? "", /your own role/);
+  assert.match(teamChangeProblem({ ...base, targetId: 1, newIsOwner: null }) ?? "", /your own role/);
 });
 
-test("nobody lowers or removes their own access", () => {
-  assert.match(teamChangeProblem({ ...base, targetId: 1, targetIsHead: true, newLevel: "STORE" }) ?? "", /your own access/);
-  assert.match(teamChangeProblem({ ...base, targetId: 1, targetIsHead: true, newLevel: null }) ?? "", /your own access/);
+test("only an owner may give, change or remove the Owner role", () => {
+  assert.match(teamChangeProblem({ ...base, actorIsOwner: false, newIsOwner: true }) ?? "", /Only an owner/);
+  assert.match(teamChangeProblem({ ...base, actorIsOwner: false, targetIsOwner: true, newIsOwner: false }) ?? "", /Only an owner/);
+  assert.equal(teamChangeProblem({ ...base, actorIsOwner: false }), null, "a non-owner may still manage non-owner roles");
 });
 
-test("the last head admin cannot be lowered or removed", () => {
-  assert.match(teamChangeProblem({ ...base, targetIsHead: true, headCount: 1, newLevel: "STORE" }) ?? "", /at least one head admin/);
-  assert.match(teamChangeProblem({ ...base, targetIsHead: true, headCount: 1, newLevel: null }) ?? "", /at least one head admin/);
+test("the last owner cannot be lowered or removed", () => {
+  assert.match(teamChangeProblem({ ...base, targetIsOwner: true, ownerCount: 1, newIsOwner: false }) ?? "", /at least one owner/);
+  assert.match(teamChangeProblem({ ...base, targetIsOwner: true, ownerCount: 1, newIsOwner: null, storeCount: 0 }) ?? "", /at least one owner/);
 });
 
-test("a head admin can be lowered or removed when another head admin remains", () => {
-  assert.equal(teamChangeProblem({ ...base, targetIsHead: true, headCount: 2, newLevel: "STORE" }), null);
-  assert.equal(teamChangeProblem({ ...base, targetIsHead: true, headCount: 2, newLevel: null, storeCount: 0 }), null);
+test("an owner can be lowered or removed when another owner remains", () => {
+  assert.equal(teamChangeProblem({ ...base, targetIsOwner: true, ownerCount: 2, newIsOwner: false }), null);
+  assert.equal(teamChangeProblem({ ...base, targetIsOwner: true, ownerCount: 2, newIsOwner: null, storeCount: 0 }), null);
 });
 
-test("removing a store admin needs no store", () => {
-  assert.equal(teamChangeProblem({ ...base, newLevel: null, storeCount: 0 }), null);
+test("removing a non-owner needs no store", () => {
+  assert.equal(teamChangeProblem({ ...base, newIsOwner: null, storeCount: 0 }), null);
 });
