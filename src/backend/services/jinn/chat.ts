@@ -10,6 +10,7 @@ import { rateLimit } from "@/backend/security/rate-limit";
 import { ttlCache } from "@/backend/services/ttl-cache";
 import { replyLang } from "@/shared/rules/jinn-text";
 import { redactCardNumbers } from "@/shared/rules/redact";
+import { CHAT_REPEAT_ALLOWED, REPEAT_WINDOW_MINUTES, isTooRepetitive } from "@/shared/rules/spam";
 import { cleanReply, refusalReply, escalateReply, extractCitations, sanitiseMessage, ticketLimitReply, understand, validateReply } from "@/shared/rules/jinn";
 
 // One chat turn, start to finish (PLAN section 4): who may chat, how often, what is allowed through, which engine
@@ -52,6 +53,20 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
 
   const message = redactCardNumbers(sanitiseMessage(input.message)); // a card number never reaches the AI, a ticket, the saved chat or the trace (D-185)
   if (!message) throw new ChatError("Please type a message.", 400);
+
+  // Limits counted in the database for logged-in customers, so they hold on every server instance (D-186). The in-memory
+  // counts above still stop a burst quickly; these cannot be skipped by landing on another instance.
+  if (input.user && !input.skipRateLimit) {
+    const now = Date.now();
+    const mine = { role: "USER" as const, session: { userId: input.user.id } };
+    const [lastMinute, lastDay, recent] = await Promise.all([
+      prisma.chatMessage.count({ where: { ...mine, createdAt: { gt: new Date(now - 60_000) } } }),
+      prisma.chatMessage.count({ where: { ...mine, createdAt: { gt: new Date(now - 86_400_000) } } }),
+      prisma.chatMessage.findMany({ where: { ...mine, createdAt: { gt: new Date(now - REPEAT_WINDOW_MINUTES * 60_000) } }, select: { text: true }, orderBy: { id: "desc" }, take: 30 }),
+    ]);
+    if (lastMinute >= perMin || lastDay >= perDay) throw new ChatError("You're sending messages very quickly. Please wait a little and try again.", 429);
+    if (isTooRepetitive(recent.map((r) => r.text), message, CHAT_REPEAT_ALLOWED)) throw new ChatError("You have already sent this message a few times. Please wait for Jinn's reply, or say it in different words.", 429);
+  }
 
   // History is kept for logged-in customers only, and only in their own session.
   let sessionId: number | null = null;
