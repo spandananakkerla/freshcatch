@@ -21,6 +21,8 @@ export const PERMISSIONS: Record<string, readonly [string, string, string]> = {
   "reviews.view": ["Reviews", "See customer reviews", "Every review, including the hidden ones."],
   "reviews.moderate": ["Reviews", "Hide and show reviews", "A hidden review leaves the shop, the rating and the summary. A reason is always required."],
   "chats.view": ["Support", "Read Jinn traces", "They contain customers' chat messages."],
+  "outbox.view": ["Emails", "Open the Outbox", "The emails the shop would send. One-time links stay hidden unless the next permission is held."],
+  "outbox.secrets": ["Emails", "See password-reset links in the Outbox", "Lets the holder take over any customer account."],
   "activity.view": ["Audit", "See the Activity log", "Who changed what, with the values before and after."],
   "settings.edit": ["Settings", "See and change slots and settings", "Slot limits, fees, GST, and Jinn and AI limits."],
   "team.manage": ["Team", "Manage the team, roles and permissions", "Can give anyone any power."],
@@ -28,7 +30,7 @@ export const PERMISSIONS: Record<string, readonly [string, string, string]> = {
 export const ALL_PERMISSIONS = Object.keys(PERMISSIONS);
 
 /** Powerful keys: the Roles screen warns when one is ticked, and only an owner may put "team.manage" in a role. */
-export const SENSITIVE = ["team.manage", "settings.edit", "products.edit", "chats.view"];
+export const SENSITIVE = ["team.manage", "settings.edit", "products.edit", "chats.view", "outbox.secrets"];
 
 const but = (...drop: string[]) => ALL_PERMISSIONS.filter((p) => !drop.includes(p));
 
@@ -36,7 +38,7 @@ export interface SystemRole { key: string; name: string; description: string; pe
 
 export const SYSTEM_ROLES: readonly SystemRole[] = [
   { key: "owner", name: "Owner", description: "Everything, including the team, roles and settings.", permissions: ALL_PERMISSIONS },
-  { key: "manager", name: "Manager", description: "Runs the stores day to day. Cannot manage the team or change settings.", permissions: but("team.manage", "settings.edit") },
+  { key: "manager", name: "Manager", description: "Runs the stores day to day. Cannot manage the team or change settings.", permissions: but("team.manage", "settings.edit", "outbox.secrets") },
   { key: "operator", name: "Store operator", description: "Works in their own stores: orders, stock, and the customers and tickets of those stores.", permissions: ["orders.view", "orders.update", "orders.cancel", "stock.view", "stock.adjust", "customers.view", "customers.contacts", "tickets.view", "tickets.reply"] },
   { key: "catalogue", name: "Catalogue", description: "Looks after products, prices, categories and stock. No customers or orders.", permissions: ["products.view", "products.edit", "categories.edit", "stock.view", "stock.adjust", "reviews.view"] },
   { key: "support", name: "Support", description: "Helps customers in every store: tickets, customers, orders and Jinn traces. Cannot change prices or stock.", permissions: ["orders.view", "customers.view", "customers.contacts", "scope.all_stores", "tickets.view", "tickets.reply", "reviews.view", "reviews.moderate", "chats.view"] },
@@ -74,6 +76,7 @@ export const PAGE_PERMISSION: Record<string, string | null> = {
   "/admin/chats": "chats.view",
   "/admin/team": "team.manage",
   "/admin/activity": "activity.view",
+  "/admin/outbox": "outbox.view",
 };
 
 /** A role is chosen as "owner", "manager" ... or "custom:7" (a role made in the portal). */

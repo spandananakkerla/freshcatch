@@ -16,6 +16,10 @@ test("only the Owner holds team.manage and settings.edit among the built-in role
   for (const r of SYSTEM_ROLES.filter((x) => x.key !== "owner")) { assert.ok(!r.permissions.includes("team.manage"), r.key); assert.ok(!r.permissions.includes("settings.edit"), r.key); }
 });
 
+test("only the Owner may read one-time links in the Outbox", () => {
+  for (const r of SYSTEM_ROLES.filter((x) => x.key !== "owner")) assert.ok(!r.permissions.includes("outbox.secrets"), r.key);
+});
+
 test("the Store operator can do exactly what a store admin could before roles (D-188)", () => {
   const p = resolvePermissions({ roleKey: "operator", customPermissions: null, oldLevel: "STORE" });
   for (const k of ["orders.view", "orders.update", "orders.cancel", "stock.view", "stock.adjust", "customers.view", "tickets.view", "tickets.reply"]) assert.ok(can(p, k), k);

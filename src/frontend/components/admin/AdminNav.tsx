@@ -18,6 +18,7 @@ const ITEMS: Array<{ href: string; label: string; exact?: boolean }> = [
   { href: "/admin/settings", label: "Slots and settings" },
   { href: "/admin/chats", label: "Jinn traces" },
   { href: "/admin/team", label: "Team and roles" },
+  { href: "/admin/outbox", label: "Emails" },
   { href: "/admin/activity", label: "Activity log" },
 ];
 

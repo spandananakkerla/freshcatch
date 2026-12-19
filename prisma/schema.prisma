@@ -162,6 +162,7 @@ model User {
   chatSessions ChatSession[]
   storeAccess  StoreAssignment[]
   reviews      Review[]
+  passwordResets PasswordReset[]
 }
 
 model Address {
@@ -740,4 +741,32 @@ model AdminRolePermission {
   role       AdminRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
 
   @@id([roleId, permission])
+}
+
+// Password reset (D-195). Only a hash of the one-time token is stored; it can be used once, within an hour.
+model PasswordReset {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// Emails the shop would send (D-195). No email service is connected, so they are recorded here and staff with the right permission read them.
+model EmailOutbox {
+  id         Int      @id @default(autoincrement())
+  createdAt  DateTime @default(now())
+  toEmail    String
+  subject    String
+  body       String
+  kind       String // password_reset or password_changed
+  secretLink String? // a one-time link; shown only to roles with outbox.secrets
+  userId     Int?
+
+  @@index([createdAt])
 }

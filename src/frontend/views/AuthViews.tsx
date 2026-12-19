@@ -7,6 +7,7 @@ export function LoginView({ next }: { next?: string }) {
       <div className="auth">
         <h1>Log in</h1>
         <div className="card"><LoginForm next={next} /></div>
+        <p className="fine"><Link href="/forgot-password" className="lk">Forgot your password?</Link></p>
         <p className="fine">New to FreshCatch? <Link href={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"} className="lk">Create an account</Link>.</p>
       </div>
     </div>
