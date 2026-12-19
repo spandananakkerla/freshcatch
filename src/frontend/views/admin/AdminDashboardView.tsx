@@ -1,9 +1,11 @@
 import Link from "next/link";
+import InsightsSection from "@/frontend/views/admin/InsightsSection";
+import type { Insights } from "@/shared/types/insights";
 import { formatRupees, formatWeight } from "@/shared/format";
 import { STATUS_LABEL, type OrderStatusKey } from "@/shared/order-labels";
 import type { DashboardData } from "@/shared/types/admin";
 
-export default function AdminDashboardView({ data, storeName, email, perms, denied = false, roleName }: { data: DashboardData; storeName: string; email: string; perms: string[]; denied?: boolean; roleName?: string }) {
+export default function AdminDashboardView({ data, storeName, email, perms, denied = false, roleName, insights = null, days = 30, all = false, canAll = false }: { data: DashboardData; storeName: string; email: string; perms: string[]; denied?: boolean; roleName?: string; insights?: Insights | null; days?: number; all?: boolean; canAll?: boolean }) {
   const showRevenue = perms.includes("overview.revenue");
   const active = data.todayTotal - (data.todayByStatus.DELIVERED ?? 0) - (data.todayByStatus.CANCELLED ?? 0);
   return (
@@ -62,6 +64,7 @@ export default function AdminDashboardView({ data, storeName, email, perms, deni
           <ul style={{ marginTop: 8, display: "grid", gap: 4 }}>{data.lowStock.map((l) => <li key={l.name}><b>{l.name}</b>: {formatWeight(Math.max(0, l.freeG))} free</li>)}</ul>
         )}
       </section>
+      {insights && <InsightsSection m={insights} days={days} all={all} canAll={canAll} />}
     </>
   );
 }
