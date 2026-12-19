@@ -115,3 +115,17 @@ Delivered orders are written without further stock change. Every stage change is
 | `prisma/seed-demo.ts` | Orders for the first three stores: a past week, the demo day (7 delivered, others in progress) and tomorrow; reviews and tickets | Dry run first; `--apply`; host guard; tagged rows |
 | `prisma/seed-demo-stores.ts` | 7 orders in each other store | Only adds; skips stores that already have 3 or more |
 | `prisma/backfill-demo-stock.ts` | Makes today's stock agree with today's demo orders: delivered orders use stock, in-progress orders reserve it | Run once after the seeds; repeat runs change nothing; `--skip-first-store` |
+
+## 12. Team safety, masking, moderation, passwords and downloads (D-191 to D-196)
+
+| Feature | Who | What the server checks | What changes | What is seen |
+|---|---|---|---|---|
+| Dashboard charts (D-191) | Roles with `overview.revenue` | Orders counted by delivery day, cancelled left out of sales; customers and tickets follow the store scope; Jinn and AI figures need `chats.view` | Nothing (read only) | Metric cards and charts: sales per day, status, payment, top products, categories, slots, cancel reasons, stores, tickets |
+| Switch access off or on (D-192) | An admin with `team.manage` | Own password again; not yourself; an owner only by an owner and only while another active owner remains | `User.adminActive`; audit row | The person cannot open the portal; their role and stores are kept |
+| Every team or role change (D-192) | An admin with `team.manage` | Own password again (wrong passwords limited to 8 in 10 minutes) | The change; audit row | A confirmation dialog asks for the password |
+| Contact masking (D-193) | Roles without `customers.contacts` | Masked on the server before sending; no search by email or phone | Nothing | `c••••••@domain`, `••••••3210`, `••••••••` for the address |
+| Hide or show a review (D-194) | `reviews.moderate` | A reason of a few words is required to hide | `Review.hidden` and who, when and why; the summary is rebuilt; audit row | A hidden review leaves the shop, the rating and the summary |
+| Forgot password (D-195) | Anyone | Same answer for every email; at most 3 requests an hour per account | `PasswordReset` (hash only, 60 minutes) and an `EmailOutbox` row | A page saying the email is recorded, not delivered |
+| Reset password (D-195) | Anyone with the link | Token valid, unused, not expired; password follows the sign-up rules | New password; token used; older links cancelled; a "password changed" email recorded | Log in with the new password |
+| Read the Outbox (D-195) | `outbox.view` (Owner, Manager) | One-time links are returned only with `outbox.secrets` (Owner) | Nothing | The emails; the link is hidden for other roles |
+| Stock downloads (D-196) | `stock.view` | The store the admin is working in; cells that start with = + - @ are defused | Nothing | CSV of today's batches, or of stock changes in the last 30 days |

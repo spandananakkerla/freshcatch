@@ -11,6 +11,7 @@ export default function AdminStockView({ rows, storeName, isDemo }: { rows: Admi
   return (
     <>
       <div className="ttl"><h1>Daily stock</h1><p>{storeName}. Enter what arrived today, in kg of the whole animal or fish as received (gross). Fresh stock expires at the end of the day.</p></div>
+      <p style={{ margin: "0 0 12px", display: "flex", gap: 10, flexWrap: "wrap" }}><a className="btn out sm2" href="/api/admin/stock/export?kind=stock" download>Download today&apos;s stock (CSV)</a><a className="btn out sm2" href="/api/admin/stock/export?kind=movements" download>Download stock changes, last 30 days (CSV)</a></p>
       <p className="hint" style={{ margin: "0 0 12px" }}>The usual daily stock is added by itself on the first visit each day. You can still add stock, remove spoiled stock or correct a count here.</p>
       <details className="card pad" style={{ marginBottom: 12 }}>
         <summary><b>What do available, reserved and in store mean?</b></summary>
