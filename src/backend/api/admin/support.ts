@@ -14,7 +14,7 @@ async function ticketId(ctx: { params: Promise<{ id: string }> }): Promise<numbe
 
 /** A reply from the support team (admins only). */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await adminApiGuard();
+  const g = await adminApiGuard({ permission: "tickets.reply" });
   if (g instanceof NextResponse) return g;
   const id = await ticketId(ctx);
   if (!id) return NextResponse.json({ error: "Ticket not found." }, { status: 404 });
@@ -28,7 +28,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
 /** A new status for the ticket (admins only). */
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await adminApiGuard();
+  const g = await adminApiGuard({ permission: "tickets.reply" });
   if (g instanceof NextResponse) return g;
   const id = await ticketId(ctx);
   if (!id) return NextResponse.json({ error: "Ticket not found." }, { status: 404 });

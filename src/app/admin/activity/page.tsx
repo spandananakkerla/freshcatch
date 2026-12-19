@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import AdminActivityView from "@/frontend/views/admin/AdminActivityView";
-import { requireHeadAdminContext } from "@/backend/auth/admin";
+import { requirePermission } from "@/backend/auth/admin";
 import { getAuditRows } from "@/backend/services/admin/audit-log";
 import { pageLimit } from "@/shared/rules/paging";
 
@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Admin: Activity log", robots: { inde
 export const dynamic = "force-dynamic";
 
 export default async function AdminActivityPage({ searchParams }: { searchParams: Promise<{ limit?: string }> }) {
-  const { ctx } = await requireHeadAdminContext();
+  const { ctx } = await requirePermission("activity.view");
   if (!ctx.current) return null;
   const limit = pageLimit((await searchParams).limit);
   const { rows, total } = await getAuditRows(limit);

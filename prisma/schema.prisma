@@ -149,6 +149,9 @@ model User {
   passwordHash String
   role         Role     @default(CUSTOMER)
   adminLevel   AdminLevel @default(HEAD) // only read for admins; every admin that existed before D-188 stays HEAD
+  adminRoleKey String?    // the built-in role of an admin: owner, manager, operator, catalogue, support or viewer (D-190)
+  customRoleId Int?       // or a role made in the portal
+  customRole   AdminRole? @relation(fields: [customRoleId], references: [id], onDelete: Restrict)
   createdAt    DateTime @default(now())
 
   addresses    Address[]
@@ -713,4 +716,23 @@ model ChatTrace {
 
   @@index([createdAt])
   @@index([verdict])
+}
+
+// Roles made in the portal (D-190). The built-in roles live in code (src/shared/rules/permissions.ts); a custom role is a name and a set of permission keys.
+model AdminRole {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String   @default("")
+  createdAt   DateTime @default(now())
+
+  permissions AdminRolePermission[]
+  users       User[]
+}
+
+model AdminRolePermission {
+  roleId     Int
+  permission String
+  role       AdminRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permission])
 }
