@@ -10,7 +10,7 @@ const toG = (v: string) => Math.round(Number(v.replace(",", ".")) * 1000);
 /** A delivery arrives: weigh it, take its temperature, accept or reject, and what is accepted becomes a stock lot. */
 export default function ReceivingForm({ options }: { options: ReceivingOptions }) {
   const router = useRouter();
-  const [f, setF] = useState({ supplierId: "", productId: "", kg: "", rejectedKg: "0", temp: "", cost: "", origin: "", time: "", reason: "", note: "" });
+  const [f, setF] = useState({ poLine: "", supplierId: "", productId: "", kg: "", rejectedKg: "0", temp: "", cost: "", origin: "", time: "", reason: "", note: "" });
   const [quality, setQuality] = useState<Quality>("OK");
   const [touchedQuality, setTouchedQuality] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -20,6 +20,7 @@ export default function ReceivingForm({ options }: { options: ReceivingOptions }
     const next = { ...f, [k]: e.target.value }; setF(next);
     if (k === "temp" && !touchedQuality) { const t = next.temp.trim() === "" ? null : Number(next.temp.replace(",", ".")); const q = suggestQuality(Number.isFinite(t as number) ? t : null); setQuality(q); if (q === "REJECTED") setF({ ...next, rejectedKg: next.kg || "0" }); }
   };
+  const line = f.poLine ? options.openLines.find((l) => String(l.lineId) === f.poLine) : undefined;
   const weighedG = toG(f.kg || "0");
   const rejectedG = quality === "REJECTED" ? weighedG : toG(f.rejectedKg || "0");
   const problem = f.productId && f.kg ? receivingProblem({ weighedG, rejectedG, tempC: tempC !== null && Number.isFinite(tempC) ? tempC : null, quality, rejectReason: f.reason, note: f.note }) : null;
@@ -32,20 +33,26 @@ export default function ReceivingForm({ options }: { options: ReceivingOptions }
     const cost = f.cost.trim() === "" ? null : Number(f.cost.replace(",", "."));
     if (cost !== null && (!Number.isFinite(cost) || cost < 0)) return setMsg({ ok: false, text: "Enter the cost per kg in rupees, for example 185." });
     setBusy(true);
-    const res = await fetch("/api/admin/receiving", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ supplierId: f.supplierId ? Number(f.supplierId) : null, productId: Number(f.productId), weighedG, rejectedG, tempC, quality, rejectReason: f.reason, note: f.note, ...(cost !== null ? { costPerKgPaise: Math.round(cost * 100) } : {}), ...(f.origin.trim() ? { origin: f.origin.trim() } : {}), ...(f.time ? { landedTime: f.time } : {}) }) }).catch(() => null);
+    const res = await fetch("/api/admin/receiving", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(line ? { purchaseOrderLineId: line.lineId } : {}), supplierId: line ? line.supplierId : f.supplierId ? Number(f.supplierId) : null, productId: Number(f.productId), weighedG, rejectedG, tempC, quality, rejectReason: f.reason, note: f.note, ...(cost !== null ? { costPerKgPaise: Math.round(cost * 100) } : {}), ...(f.origin.trim() ? { origin: f.origin.trim() } : {}), ...(f.time ? { landedTime: f.time } : {}) }) }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
     setBusy(false);
     if (!res || !res.ok) return setMsg({ ok: false, text: data?.error ?? "That could not be saved. Please try again." });
     setMsg({ ok: true, text: data.acceptedG > 0 ? `Recorded. ${data.acceptedG / 1000} kg is now in stock.` : "Recorded. Nothing was added to stock: the whole delivery was rejected." });
-    setF({ ...f, kg: "", rejectedKg: "0", temp: "", reason: "", note: "" }); setQuality("OK"); setTouchedQuality(false);
+    setF({ ...f, poLine: "", kg: "", rejectedKg: "0", temp: "", reason: "", note: "" }); setQuality("OK"); setTouchedQuality(false);
     router.refresh();
   }
 
   return (
     <form onSubmit={submit} className="card pad" aria-label="Record a delivery" style={{ display: "grid", gap: 12 }}>
+      {options.openLines.length > 0 && (
+        <div className="field" style={{ margin: 0, maxWidth: 560 }}><label htmlFor="rc-po">Against a purchase order (optional)</label>
+          <select id="rc-po" value={f.poLine} onChange={(e) => { const l = options.openLines.find((x) => String(x.lineId) === e.target.value); setF({ ...f, poLine: e.target.value, supplierId: l ? String(l.supplierId) : f.supplierId, productId: l ? String(l.productId) : f.productId, kg: l && !f.kg ? String(l.remainingG / 1000) : f.kg }); }}>
+            <option value="">No purchase order</option>{options.openLines.map((l) => <option key={l.lineId} value={l.lineId}>Order #{l.poId} · {l.supplier} · {l.product} · {(l.remainingG / 1000).toFixed(1)} kg still due</option>)}
+          </select><span className="hint">The order's agreed price is used as the cost unless you type one below.</span></div>
+      )}
       <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", alignItems: "end" }}>
-        <div className="field" style={{ margin: 0 }}><label htmlFor="rc-s">Supplier</label><select id="rc-s" value={f.supplierId} onChange={set("supplierId")}><option value="">No supplier (own catch or market)</option>{options.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-        <div className="field" style={{ margin: 0 }}><label htmlFor="rc-p">Product</label><select id="rc-p" value={f.productId} onChange={set("productId")} required><option value="">Choose...</option>{options.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+        <div className="field" style={{ margin: 0 }}><label htmlFor="rc-s">Supplier</label><select id="rc-s" value={f.supplierId} onChange={set("supplierId")} disabled={!!line}><option value="">No supplier (own catch or market)</option>{options.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+        <div className="field" style={{ margin: 0 }}><label htmlFor="rc-p">Product</label><select id="rc-p" value={f.productId} onChange={set("productId")} required disabled={!!line}><option value="">Choose...</option>{options.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="rc-k">Weight that arrived (kg)</label><input id="rc-k" inputMode="decimal" value={f.kg} onChange={set("kg")} placeholder="20" required /></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="rc-t">Temperature on arrival (°C)</label><input id="rc-t" inputMode="decimal" value={f.temp} onChange={set("temp")} placeholder="2.5" required aria-describedby="rc-th" /></div>
       </div>

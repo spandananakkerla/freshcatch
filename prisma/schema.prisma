@@ -135,26 +135,26 @@ enum ChatRole {
 // ---------- Accounts ----------
 
 model User {
-  id           Int      @id @default(autoincrement())
+  id           Int        @id @default(autoincrement())
   name         String
-  email        String   @unique
+  email        String     @unique
   phone        String?
   passwordHash String
-  role         Role     @default(CUSTOMER)
+  role         Role       @default(CUSTOMER)
   adminLevel   AdminLevel @default(HEAD) // only read for admins; every admin that existed before D-188 stays HEAD
-  adminRoleKey String?    // the built-in role of an admin: owner, manager, operator, catalogue, support or viewer (D-190)
-  customRoleId Int?       // or a role made in the portal
+  adminRoleKey String? // the built-in role of an admin: owner, manager, operator, catalogue, support or viewer (D-190)
+  customRoleId Int? // or a role made in the portal
   customRole   AdminRole? @relation(fields: [customRoleId], references: [id], onDelete: Restrict)
   adminActive  Boolean    @default(true) // false switches an admin's portal access off without removing their role or stores (D-192)
-  createdAt    DateTime @default(now())
+  createdAt    DateTime   @default(now())
 
-  addresses    Address[]
-  cart         Cart?
-  orders       Order[]
-  tickets      SupportTicket[]
-  chatSessions ChatSession[]
-  storeAccess  StoreAssignment[]
-  reviews      Review[]
+  addresses      Address[]
+  cart           Cart?
+  orders         Order[]
+  tickets        SupportTicket[]
+  chatSessions   ChatSession[]
+  storeAccess    StoreAssignment[]
+  reviews        Review[]
   passwordResets PasswordReset[]
 }
 
@@ -252,8 +252,8 @@ model SlotInstance {
 // ---------- Catalogue ----------
 
 model Product {
-  id               Int      @id @default(autoincrement())
-  slug             String   @unique
+  id               Int          @id @default(autoincrement())
+  slug             String       @unique
   name             String
   category         String // the key of a ShopCategory (D-202)
   categoryRef      ShopCategory @relation(fields: [category], references: [key])
@@ -261,7 +261,7 @@ model Product {
   imageUrl         String? // a file under /public/products, used when no uploaded image is set
   imageAlt         String?
   imageId          Int? // an uploaded image (admin upload, D-099)
-  active           Boolean  @default(true)
+  active           Boolean      @default(true)
   usualLandingTime String? // "HH:MM" in IST: when this product's fresh stock usually lands. Set by the admin; the daily demo stock and the Add stock form start from it (D-176)
 
   tags    ProductTag[]
@@ -310,21 +310,21 @@ model ProductCut {
 // ---------- Inventory ----------
 
 model Batch {
-  id            Int       @id @default(autoincrement())
-  darkStoreId   Int
-  productId     Int
-  receivedOn    DateTime  @db.Date
-  expiresOn     DateTime  @db.Date
-  grossReceived Int // grams
-  onHandG       Int // grams
-  reservedG     Int       @default(0) // grams
-  supplier      String?
-  lotCode       String?
-  landedAt      DateTime? // when the batch landed at the store (shown on the board)
-  origin        String? // where it came from (shown on the board)
+  id             Int       @id @default(autoincrement())
+  darkStoreId    Int
+  productId      Int
+  receivedOn     DateTime  @db.Date
+  expiresOn      DateTime  @db.Date
+  grossReceived  Int // grams
+  onHandG        Int // grams
+  reservedG      Int       @default(0) // grams
+  supplier       String?
+  lotCode        String?
+  landedAt       DateTime? // when the batch landed at the store (shown on the board)
+  origin         String? // where it came from (shown on the board)
   costPerKgPaise Int? // what a kg of this lot cost to buy, as received (before trimming); empty = not recorded (D-200)
-  costEstimated  Boolean @default(false) // true when the cost is a demo estimate, not a real invoice
-  createdAt     DateTime  @default(now())
+  costEstimated  Boolean   @default(false) // true when the cost is a demo estimate, not a real invoice
+  createdAt      DateTime  @default(now())
 
   darkStore DarkStore       @relation(fields: [darkStoreId], references: [id], onDelete: Cascade)
   product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -594,18 +594,18 @@ model AuditLog {
 // Reviews and ratings (D-062, D-097). One review per customer per product, editable by its author.
 // A review is "verified" when orderItemId points at a delivered item of that product.
 model Review {
-  id          Int      @id @default(autoincrement())
-  userId      Int
-  productId   Int
-  orderItemId Int? // the delivered item that makes it a verified purchase
-  rating      Int // 1..5
-  text        String? // up to 500 characters
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           Int       @id @default(autoincrement())
+  userId       Int
+  productId    Int
+  orderItemId  Int? // the delivered item that makes it a verified purchase
+  rating       Int // 1..5
+  text         String? // up to 500 characters
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
   hidden       Boolean   @default(false) // hidden by staff (D-194): not shown in the shop and not counted in the rating or the summary
   hiddenReason String?
   hiddenAt     DateTime?
-  hiddenBy     String?   // the admin's email
+  hiddenBy     String? // the admin's email
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -636,8 +636,8 @@ model ProductImage {
   large     Bytes // 1200 x 800, the product page
   createdAt DateTime @default(now())
 
-  products   Product[]
-  cuts       ProductCut[]
+  products       Product[]
+  cuts           ProductCut[]
   shopCategories ShopCategory[]
 }
 
@@ -786,28 +786,86 @@ model Supplier {
   active           Boolean  @default(true)
   createdAt        DateTime @default(now())
 
-  receipts Receipt[]
+  receipts       Receipt[]
+  purchaseOrders PurchaseOrder[]
+  invoices       SupplierInvoice[]
 }
 
 model Receipt {
-  id             Int      @id @default(autoincrement())
-  darkStoreId    Int
-  supplierId     Int?
-  productId      Int
-  receivedAt     DateTime @default(now())
-  weighedG       Int // what arrived, weighed as received (before trimming)
-  acceptedG      Int // what passed the check and became a stock lot
-  rejectedG      Int
-  costPerKgPaise Int?
-  tempC          Float? // temperature of the delivery on arrival
-  quality        String // OK, BORDERLINE or REJECTED
-  rejectReason   String?
-  note           String?
-  batchId        Int? // the stock lot made from the accepted part
-  byUserId       Int?
+  id                  Int      @id @default(autoincrement())
+  darkStoreId         Int
+  supplierId          Int?
+  productId           Int
+  receivedAt          DateTime @default(now())
+  weighedG            Int // what arrived, weighed as received (before trimming)
+  acceptedG           Int // what passed the check and became a stock lot
+  rejectedG           Int
+  costPerKgPaise      Int?
+  tempC               Float? // temperature of the delivery on arrival
+  quality             String // OK, BORDERLINE or REJECTED
+  rejectReason        String?
+  note                String?
+  batchId             Int? // the stock lot made from the accepted part
+  purchaseOrderLineId Int? // the purchase order line this delivery was received against (D-203)
+  byUserId            Int?
 
   supplier Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
 
   @@index([darkStoreId, receivedAt])
   @@index([supplierId])
+}
+
+// Purchase orders and supplier invoices (D-203).
+model PurchaseOrder {
+  id          Int       @id @default(autoincrement())
+  darkStoreId Int
+  supplierId  Int
+  status      String    @default("ORDERED") // ORDERED, PART_RECEIVED, RECEIVED or CANCELLED
+  expectedOn  DateTime? @db.Date
+  note        String?
+  createdById Int?
+  createdAt   DateTime  @default(now())
+
+  supplier Supplier            @relation(fields: [supplierId], references: [id])
+  lines    PurchaseOrderLine[]
+  invoices SupplierInvoice[]
+
+  @@index([darkStoreId, createdAt])
+  @@index([supplierId])
+}
+
+model PurchaseOrderLine {
+  id                   Int @id @default(autoincrement())
+  purchaseOrderId      Int
+  productId            Int
+  orderedG             Int // as received (before trimming)
+  agreedCostPerKgPaise Int
+  receivedG            Int @default(0) // the accepted part of the deliveries received against this line
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@index([purchaseOrderId])
+}
+
+model SupplierInvoice {
+  id              Int       @id @default(autoincrement())
+  supplierId      Int
+  darkStoreId     Int
+  purchaseOrderId Int?
+  number          String
+  invoiceDate     DateTime  @db.Date
+  dueOn           DateTime  @db.Date
+  amountPaise     Int // the invoice total, GST included
+  gstPaise        Int       @default(0) // the GST in it (input tax)
+  paidOn          DateTime? @db.Date
+  paidRef         String?
+  note            String?
+  createdById     Int?
+  createdAt       DateTime  @default(now())
+
+  supplier      Supplier       @relation(fields: [supplierId], references: [id])
+  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+
+  @@unique([supplierId, number])
+  @@index([darkStoreId, dueOn])
 }

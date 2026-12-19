@@ -17,6 +17,8 @@ const ITEMS: Array<{ href: string; label: string; exact?: boolean }> = [
   { href: "/admin/stock", label: "Daily stock" },
   { href: "/admin/receiving", label: "Receiving" },
   { href: "/admin/suppliers", label: "Suppliers" },
+  { href: "/admin/purchasing", label: "Purchase orders" },
+  { href: "/admin/payables", label: "Supplier invoices" },
   { href: "/admin/trace", label: "Traceability" },
   { href: "/admin/wastage", label: "Wastage" },
   { href: "/admin/products", label: "Products" },

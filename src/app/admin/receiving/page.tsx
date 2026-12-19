@@ -12,6 +12,6 @@ export default async function AdminReceivingPage({ searchParams }: { searchParam
   const { ctx } = await requirePermission("receiving.record");
   if (!ctx.current) return null;
   const limit = pageLimit((await searchParams).limit, 15);
-  const [options, list] = await Promise.all([receivingOptions(), listReceipts([ctx.current.id], limit, can(ctx.permissions, "costs.view"))]);
+  const [options, list] = await Promise.all([receivingOptions(ctx.current.id), listReceipts([ctx.current.id], limit, can(ctx.permissions, "costs.view"))]);
   return <AdminReceivingView options={options} rows={list.rows} total={list.total} limit={limit} storeName={ctx.current.name} showCost={can(ctx.permissions, "costs.view")} />;
 }

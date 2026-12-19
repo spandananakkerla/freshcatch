@@ -1,4 +1,4 @@
 // Suppliers and goods received (D-201). Weights in grams.
 export interface SupplierRow { id: number; name: string; phone: string | null; city: string | null; gstin: string | null; supplies: string | null; paymentTermsDays: number; notes: string | null; active: boolean; deliveries: number; weighedG: number; rejectedG: number; avgTempC: number | null; lastAt: Date | null }
 export interface ReceiptRow { id: number; at: Date; supplier: string | null; product: string; weighedG: number; acceptedG: number; rejectedG: number; tempC: number | null; quality: string; rejectReason: string | null; note: string | null; lotCode: string | null; costPerKgPaise: number | null }
-export interface ReceivingOptions { suppliers: Array<{ id: number; name: string }>; products: Array<{ id: number; name: string }> }
+export interface ReceivingOptions { suppliers: Array<{ id: number; name: string }>; products: Array<{ id: number; name: string }>; openLines: Array<{ lineId: number; poId: number; supplierId: number; supplier: string; productId: number; product: string; remainingG: number }> }

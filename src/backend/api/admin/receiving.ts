@@ -8,6 +8,7 @@ const schema = z.object({
   supplierId: z.number().int().positive().nullable(), productId: z.number().int().positive(),
   weighedG: z.number().int(), rejectedG: z.number().int(), tempC: z.number(),
   quality: z.enum(["OK", "BORDERLINE", "REJECTED"]), rejectReason: z.string().max(200).default(""), note: z.string().max(300).default(""),
+  purchaseOrderLineId: z.number().int().positive().nullable().optional(),
   costPerKgPaise: z.number().int().min(0).max(1_000_000).optional(), origin: z.string().trim().max(80).optional(), landedTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
 });
 
