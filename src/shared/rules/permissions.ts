@@ -73,6 +73,8 @@ export const PAGE_PERMISSION: Record<string, string | null> = {
   "/admin/reviews": "reviews.view",
   "/admin/customers": "customers.view",
   "/admin/stock": "stock.view",
+  "/admin/trace": "stock.view",
+  "/admin/wastage": "stock.view",
   "/admin/products": "products.view",
   "/admin/categories": "categories.edit",
   "/admin/settings": "settings.edit",

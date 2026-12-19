@@ -15,6 +15,7 @@ export default function AdminOrderDetailView({ order }: { order: AdminOrderDetai
     <>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/admin/orders">Orders</Link> › <span aria-current="page">#{order.id}</span></nav>
       <div className="ttl"><h1>Order #{order.id}</h1><p>{when(order.createdAt)} · {order.storeName}</p></div>
+      <p style={{ margin: "0 0 12px" }}><Link href={`/admin/trace?q=${order.id}`} className="lk">Trace the lots this order came from ›</Link></p>
       <div className="grid2">
         <div>
           <section className="card pad" aria-labelledby="ac-h">
