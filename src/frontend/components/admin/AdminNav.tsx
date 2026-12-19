@@ -14,6 +14,7 @@ const ITEMS: Array<{ href: string; label: string; exact?: boolean; head?: boolea
   { href: "/admin/categories", label: "Categories", head: true },
   { href: "/admin/settings", label: "Slots and settings", head: true },
   { href: "/admin/chats", label: "Jinn traces", head: true },
+  { href: "/admin/team", label: "Team and roles", head: true },
   { href: "/admin/activity", label: "Activity log", head: true },
 ];
 

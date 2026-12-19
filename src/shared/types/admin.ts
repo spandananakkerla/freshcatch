@@ -98,3 +98,7 @@ export interface AdminAuditRow {
   link: string | null;
   changes: Array<{ field: string; from: string | null; to: string | null }>;
 }
+
+/** One admin account on the Team page (D-189). */
+export interface AdminTeamRow { id: number; name: string; email: string; level: AdminLevelKey; storeIds: number[]; joined: Date }
+export interface AdminTeamData { members: AdminTeamRow[]; stores: AdminStore[] }
