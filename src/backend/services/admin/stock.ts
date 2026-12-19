@@ -6,6 +6,7 @@ import { allocateScheduledOrders } from "@/backend/services/stock";
 import type { CategoryKey } from "@/shared/labels";
 import { landingClockFor } from "@/shared/rules/landing-times";
 import { istToday } from "@/shared/rules/time";
+import { maxNetFromGross } from "@/shared/rules/weights";
 import type { AdminStockRow } from "@/shared/types/admin";
 
 /** Today's stock for one store, product by product, plus what scheduled orders will need (planning). */
@@ -13,7 +14,7 @@ export async function getStockOverview(storeId: number): Promise<AdminStockRow[]
   const today = istToday();
   const [store, products, batches, demandItems, lastOrigins] = await Promise.all([
     prisma.darkStore.findUniqueOrThrow({ where: { id: storeId }, select: { dailyStockTemplate: true } }),
-    prisma.product.findMany({ where: { active: true }, orderBy: [{ category: "asc" }, { name: "asc" }] }),
+    prisma.product.findMany({ where: { active: true }, orderBy: [{ category: "asc" }, { name: "asc" }], include: { cuts: { where: { active: true }, select: { yieldPercent: true } } } }),
     prisma.batch.findMany({ where: { darkStoreId: storeId, expiresOn: { gte: today } }, orderBy: { id: "asc" } }),
     prisma.orderItem.findMany({
       where: { order: { darkStoreId: storeId, stockPending: true, status: { not: "CANCELLED" }, slotInstance: { date: { gt: today } } } },
@@ -31,6 +32,7 @@ export async function getStockOverview(storeId: number): Promise<AdminStockRow[]
     const reservedG = mine.reduce((s, b) => s + b.reservedG, 0);
     return {
       productId: p.id, name: p.name, category: p.category as CategoryKey, onHandG, reservedG, freeG: onHandG - reservedG,
+      boardNetG: maxNetFromGross(Math.max(0, onHandG - reservedG), Math.max(1, ...p.cuts.map((c) => c.yieldPercent))), // same rule as the Catch Board
       usualLandingTime: landingClockFor(p), lastOrigin: lastOrigins.find((o) => o.productId === p.id)?.origin ?? null, tomorrowDemandG: demand.get(p.id) ?? 0, targetG: template[p.slug] ?? null,
       batches: mine.map((b) => ({ id: b.id, origin: b.origin, supplier: b.supplier, landedAt: b.landedAt, grossReceived: b.grossReceived, onHandG: b.onHandG, reservedG: b.reservedG })),
     };

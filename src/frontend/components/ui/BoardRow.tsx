@@ -30,7 +30,7 @@ export default function BoardRow({ p }: { p: ProductView }) {
       <span className="landed">{landed}</span>
       <div className={`bar${low ? " low" : ""}`}>
         <i><s style={{ width: `${p.leftPct}%` }} /></i>
-        <span>{leftText(p)}</span>
+        <span title="Net weight you can buy, after trimming, for the best-yield cut. Other cuts use more stock per kg.">{leftText(p)}</span>
       </div>
       <span className="pr">from {formatRupees(p.fromPricePerKgPaise)}</span>
       <span className="go">
@@ -45,7 +45,7 @@ export default function BoardRow({ p }: { p: ProductView }) {
 export function BoardHead() {
   return (
     <div className="tr th" aria-hidden="true">
-      <span /><span>Item</span><span>Landed</span><span>Left today</span><span>From per kg</span><span />
+      <span /><span>Item</span><span>Landed</span><span>Left today (net)</span><span>From per kg</span><span />
     </div>
   );
 }
