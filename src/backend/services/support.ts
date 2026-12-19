@@ -1,5 +1,6 @@
 import { prisma } from "@/backend/db/client";
 import { redactCardNumbers } from "@/shared/rules/redact";
+import { COMMENT_DAILY_LIMIT, COMMENT_REPEAT_ALLOWED, REPEAT_WINDOW_MINUTES, isTooRepetitive } from "@/shared/rules/spam";
 import type { AccountProfile, MessageAuthorKey, TicketDetail, TicketPriorityKey, TicketSourceKey, TicketStatusKey, TicketSummary } from "@/shared/types/support";
 
 /** The user's own tickets, newest first. */
@@ -50,6 +51,14 @@ export async function addCustomerComment(userId: number, ticketId: number, body:
   const t = await prisma.supportTicket.findFirst({ where: { id: ticketId, userId }, select: { id: true, status: true } });
   if (!t) throw new SupportError("Ticket not found.", 404);
   if (t.status === "CLOSED") throw new SupportError("This ticket is closed. Please open a new one if you still need help.", 409);
+  // Counted in the database, so the limits hold on every server instance (D-186).
+  const mine = { author: "USER" as const, ticket: { userId } };
+  const [today, recent] = await Promise.all([
+    prisma.ticketMessage.count({ where: { ...mine, createdAt: { gt: new Date(Date.now() - 86_400_000) } } }),
+    prisma.ticketMessage.findMany({ where: { ...mine, createdAt: { gt: new Date(Date.now() - REPEAT_WINDOW_MINUTES * 60_000) } }, select: { body: true }, take: 30 }),
+  ]);
+  if (today >= COMMENT_DAILY_LIMIT) throw new SupportError("You have reached today's limit of messages on your tickets. Please try again tomorrow, or add what you need in one message.", 429);
+  if (isTooRepetitive(recent.map((r) => r.body), text, COMMENT_REPEAT_ALLOWED)) throw new SupportError("You have already sent this message. Our team will see it; please wait for their reply.", 429);
   await prisma.$transaction([
     prisma.ticketMessage.create({ data: { ticketId, author: "USER", body: text } }),
     ...(t.status === "RESOLVED" ? [prisma.supportTicket.update({ where: { id: ticketId }, data: { status: "OPEN" } })] : []),
