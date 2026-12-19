@@ -1,5 +1,5 @@
 import { BatchActions, ReceiveForm } from "@/frontend/components/admin/StockForms";
-import { formatWeight } from "@/shared/format";
+import { formatRupees, formatWeight } from "@/shared/format";
 import { CATEGORY_LABELS } from "@/shared/labels";
 import { STORE_TIME_ZONE } from "@/shared/rules/time";
 import type { AdminStockRow } from "@/shared/types/admin";
@@ -41,6 +41,7 @@ export default function AdminStockView({ rows, storeName, isDemo }: { rows: Admi
             <p>
               <b>{formatWeight(r.freeG)}</b> available · {formatWeight(r.reservedG)} reserved for orders · {formatWeight(r.onHandG)} in store
               {r.freeG > 0 ? <> · <span title="What customers see on the Catch Board: available stock after trimming, for the cut with the best yield.">board shows up to <b>{formatWeight(r.boardNetG)}</b></span></> : null}
+              {r.stockValuePaise !== null && r.onHandG > 0 ? <> · stock cost <b>{formatRupees(r.stockValuePaise)}</b></> : null}
               {r.tomorrowDemandG > 0 ? <> · <b>{formatWeight(r.tomorrowDemandG)}</b> needed for later</> : null}
             </p>
           </div>
@@ -49,12 +50,12 @@ export default function AdminStockView({ rows, storeName, isDemo }: { rows: Admi
             <div style={{ overflowX: "auto" }}>
               <table className="t">
                 <caption className="visually-hidden">Batches of {r.name}</caption>
-                <thead><tr><th scope="col">Batch</th><th scope="col">Landed</th><th scope="col">Origin</th><th scope="col" className="num">Received</th><th scope="col" className="num">In store</th><th scope="col" className="num">Reserved</th><th scope="col">Change</th></tr></thead>
+                <thead><tr><th scope="col">Batch</th><th scope="col">Landed</th><th scope="col">Origin</th><th scope="col" className="num">Received</th><th scope="col" className="num">In store</th><th scope="col" className="num">Reserved</th>{r.stockValuePaise !== null && <th scope="col" className="num">Cost per kg</th>}<th scope="col">Change</th></tr></thead>
                 <tbody>
                   {r.batches.map((b) => (
                     <tr key={b.id}>
                       <td>#{b.id}</td><td>{clock(b.landedAt)}</td><td>{b.origin ?? "-"}</td>
-                      <td className="num">{formatWeight(b.grossReceived)}</td><td className="num">{formatWeight(b.onHandG)}</td><td className="num">{formatWeight(b.reservedG)}</td>
+                      <td className="num">{formatWeight(b.grossReceived)}</td><td className="num">{formatWeight(b.onHandG)}</td><td className="num">{formatWeight(b.reservedG)}</td>{r.stockValuePaise !== null && <td className="num">{b.costPerKgPaise === null ? <span className="muted">not recorded</span> : <>{formatRupees(b.costPerKgPaise)}{b.costEstimated ? <span className="muted" title="A demo estimate, not a real invoice"> (estimate)</span> : null}</>}</td>}
                       <td><BatchActions batch={b} name={r.name} /></td>
                     </tr>
                   ))}
@@ -62,7 +63,7 @@ export default function AdminStockView({ rows, storeName, isDemo }: { rows: Admi
               </table>
             </div>
           )}
-          <div style={{ marginTop: 12 }}><ReceiveForm productId={r.productId} name={r.name} usualLandingTime={r.usualLandingTime} lastOrigin={r.lastOrigin} /></div>
+          <div style={{ marginTop: 12 }}><ReceiveForm productId={r.productId} name={r.name} usualLandingTime={r.usualLandingTime} lastOrigin={r.lastOrigin} lastCostPerKgPaise={r.stockValuePaise !== null ? r.lastCostPerKgPaise : null} showCost={r.stockValuePaise !== null} /></div>
         </section>
       ))}
     </>

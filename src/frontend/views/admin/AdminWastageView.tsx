@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChartCard, ColumnChart, RankedBars } from "@/frontend/components/admin/Charts";
-import { formatWeight } from "@/shared/format";
+import { formatRupees, formatWeight } from "@/shared/format";
 import type { WasteReport } from "@/shared/types/traceability";
 
 const kg = (g: number) => `${(g / 1000).toFixed(1)} kg`;
@@ -18,9 +18,15 @@ export default function AdminWastageView({ r, days, all, canAll, names }: { r: W
       <dl className="kpis" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", margin: 0 }}>
         {[["Received", formatWeight(r.receivedG), "stock entered"], ["Wasted", formatWeight(r.wastedG), "spoiled, missing or unsold"], ["Waste rate", `${r.wastePct}%`, "wasted as a share of received"]].map(([k, v, s]) => <div key={k} className="card kpi"><dt style={{ fontSize: 13, opacity: 0.75 }}>{k}</dt><dd style={{ margin: 0 }}><b style={{ fontSize: 22 }}>{v}</b></dd><dd className="muted" style={{ margin: 0, fontSize: 12 }}>{s}</dd></div>)}
       </dl>
+      {r.cost && (
+        <dl className="kpis" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", margin: "14px 0 0" }}>
+          {[["Cost of wasted stock", formatRupees(r.cost.wastedPaise), r.cost.unknownG > 0 ? `${formatWeight(r.cost.unknownG)} more had no cost recorded` : "from the cost of each lot"], ["Cost of stock received", formatRupees(r.cost.receivedPaise), "lots with a cost"], ["Waste as a share of cost", r.cost.receivedPaise > 0 ? `${Math.round((r.cost.wastedPaise / r.cost.receivedPaise) * 1000) / 10}%` : "–", "of what was bought"]].map(([k, v, s]) => <div key={k} className="card kpi"><dt style={{ fontSize: 13, opacity: 0.75 }}>{k}</dt><dd style={{ margin: 0 }}><b style={{ fontSize: 22 }}>{v}</b></dd><dd className="muted" style={{ margin: 0, fontSize: 12 }}>{s}</dd></div>)}
+        </dl>
+      )}
       <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", marginTop: 14 }}>
         <ChartCard wide title="Wasted stock per day" subtitle="kg, as received"><ColumnChart label="Wasted stock per day" fmt={(v) => `${+(v / 1000).toFixed(1)} kg`} points={r.byDay.map((d) => ({ label: d.label, value: d.grams }))} /></ChartCard>
         <ChartCard title="Why it was wasted" subtitle="Reasons, largest first"><RankedBars label="Waste reasons" fmt={kg} rows={r.byReason.map((x) => ({ name: x.name, value: x.grams }))} /></ChartCard>
+        {r.cost && <ChartCard title="Cost of waste by product" subtitle="Rupees, from each lot's cost"><RankedBars label="Cost of waste by product" fmt={formatRupees} rows={r.cost.byProduct.slice(0, 8).map((x) => ({ name: x.name, value: x.paise }))} /></ChartCard>}
         <ChartCard title="Products wasted most" subtitle="kg wasted · share of what was received"><RankedBars label="Waste by product" fmt={kg} rows={r.byProduct.slice(0, 8).map((x) => ({ name: x.name, value: x.wastedG, extra: `${x.pct}% of ${formatWeight(x.receivedG)} received` }))} /></ChartCard>
       </div>
       <details style={{ marginTop: 14 }}><summary><b>Every product</b></summary>

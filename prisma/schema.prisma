@@ -328,6 +328,8 @@ model Batch {
   lotCode       String?
   landedAt      DateTime? // when the batch landed at the store (shown on the board)
   origin        String? // where it came from (shown on the board)
+  costPerKgPaise Int? // what a kg of this lot cost to buy, as received (before trimming); empty = not recorded (D-200)
+  costEstimated  Boolean @default(false) // true when the cost is a demo estimate, not a real invoice
   createdAt     DateTime  @default(now())
 
   darkStore DarkStore       @relation(fields: [darkStoreId], references: [id], onDelete: Cascade)

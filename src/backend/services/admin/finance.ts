@@ -2,7 +2,8 @@ import { prisma } from "@/backend/db/client";
 import { gstBreakdown, SAC_CLEANING, SAC_DELIVERY } from "@/shared/rules/gst";
 import { istToday } from "@/shared/rules/time";
 import type { CategoryKey } from "@/shared/labels";
-import type { GstCodeRow, GstReport, InvoiceRow, LedgerRow, LedgerSummary } from "@/shared/types/finance";
+import { costOfGrams, marginPct } from "@/shared/rules/cost";
+import type { GstCodeRow, GstReport, InvoiceRow, LedgerRow, LedgerSummary, MarginReport } from "@/shared/types/finance";
 
 // Payments and GST for the stores being looked at (D-198). Orders are counted by delivery day (India time). The GST figures come from the
 // same function as the customer's invoice (`gstBreakdown`), so the report adds up to the invoices.
@@ -67,4 +68,40 @@ export async function gstReport(storeIds: number[], days: number): Promise<GstRe
     invoices.push({ orderId: o.id, date: o.slotInstance.date, store: o.darkStore.name, gstin: o.darkStore.gstin, customer: first(o.user.name), ...b.totals });
   }
   return { byCode: [...codes.values()].sort((a, b) => a.code.localeCompare(b.code)), invoices, totals };
+}
+
+/**
+ * Gross margin by product: what goods sold for (cleaning and delivery fees are left out) against what the stock that filled those orders
+ * cost. Each item's cost comes from the lots named in its stock movements. An item whose lot has no cost is counted apart (D-200).
+ */
+export async function marginReport(storeIds: number[], days: number): Promise<MarginReport> {
+  const { from, to } = range(days);
+  const items = await prisma.orderItem.findMany({
+    where: { order: { darkStoreId: { in: storeIds }, status: { not: "CANCELLED" }, slotInstance: { date: { gte: from, lte: to } } } },
+    select: { id: true, productName: true, orderedNetG: true, linePaise: true },
+  });
+  const moves = await prisma.stockMovement.findMany({ where: { orderItemId: { in: items.map((i) => i.id) }, type: { in: ["RESERVE", "CONSUME"] } }, select: { orderItemId: true, batchId: true, type: true, grams: true, batch: { select: { costPerKgPaise: true, costEstimated: true } } } });
+  const byItem = new Map<number, typeof moves>();
+  for (const m of moves) byItem.set(m.orderItemId!, [...(byItem.get(m.orderItemId!) ?? []), m]);
+  const per = new Map<string, { kg: number; sales: number; cost: number }>();
+  let counted = 0, unknown = 0, estimated = 0;
+  for (const i of items) {
+    const ms = byItem.get(i.id) ?? [];
+    let cost = 0, known = ms.length > 0, est = false;
+    for (const batchId of new Set(ms.map((m) => m.batchId))) {
+      const mine = ms.filter((m) => m.batchId === batchId);
+      const cpk = mine[0].batch.costPerKgPaise;
+      if (cpk === null) { known = false; break; }
+      if (mine[0].batch.costEstimated) est = true;
+      const sum = (t: string) => mine.filter((m) => m.type === t).reduce((a, m) => a + m.grams, 0);
+      cost += costOfGrams(Math.max(sum("RESERVE"), sum("CONSUME")), cpk);
+    }
+    if (!known) { unknown++; continue; }
+    counted++; if (est) estimated++;
+    const e = per.get(i.productName) ?? { kg: 0, sales: 0, cost: 0 };
+    e.kg += i.orderedNetG / 1000; e.sales += i.linePaise; e.cost += cost; per.set(i.productName, e);
+  }
+  const rows = [...per.entries()].map(([name, v]) => ({ name, kg: v.kg, salesPaise: v.sales, costPaise: v.cost, marginPaise: v.sales - v.cost, marginPct: marginPct(v.sales, v.cost) })).sort((a, b) => b.marginPaise - a.marginPaise);
+  const sales = rows.reduce((s, r) => s + r.salesPaise, 0), cost = rows.reduce((s, r) => s + r.costPaise, 0);
+  return { rows, totals: { salesPaise: sales, costPaise: cost, marginPaise: sales - cost, marginPct: marginPct(sales, cost) }, itemsCounted: counted, unknownItems: unknown, estimatedShare: counted ? Math.round((estimated / counted) * 100) : 0 };
 }

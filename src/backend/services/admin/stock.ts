@@ -5,12 +5,13 @@ import { audit } from "@/backend/services/admin/audit";
 import { allocateScheduledOrders } from "@/backend/services/stock";
 import type { CategoryKey } from "@/shared/labels";
 import { landingClockFor } from "@/shared/rules/landing-times";
+import { costOfGrams } from "@/shared/rules/cost";
 import { istToday } from "@/shared/rules/time";
 import { maxNetFromGross } from "@/shared/rules/weights";
 import type { AdminStockRow } from "@/shared/types/admin";
 
 /** Today's stock for one store, product by product, plus what scheduled orders will need (planning). */
-export async function getStockOverview(storeId: number): Promise<AdminStockRow[]> {
+export async function getStockOverview(storeId: number, showCost = false): Promise<AdminStockRow[]> {
   const today = istToday();
   const [store, products, batches, demandItems, lastOrigins] = await Promise.all([
     prisma.darkStore.findUniqueOrThrow({ where: { id: storeId }, select: { dailyStockTemplate: true } }),
@@ -34,13 +35,15 @@ export async function getStockOverview(storeId: number): Promise<AdminStockRow[]
       productId: p.id, name: p.name, category: p.category as CategoryKey, onHandG, reservedG, freeG: onHandG - reservedG,
       boardNetG: maxNetFromGross(Math.max(0, onHandG - reservedG), Math.max(1, ...p.cuts.map((c) => c.yieldPercent))), // same rule as the Catch Board
       usualLandingTime: landingClockFor(p), lastOrigin: lastOrigins.find((o) => o.productId === p.id)?.origin ?? null, tomorrowDemandG: demand.get(p.id) ?? 0, targetG: template[p.slug] ?? null,
-      batches: mine.map((b) => ({ id: b.id, origin: b.origin, supplier: b.supplier, landedAt: b.landedAt, grossReceived: b.grossReceived, onHandG: b.onHandG, reservedG: b.reservedG })),
+      lastCostPerKgPaise: showCost ? ([...mine].reverse().find((b) => b.costPerKgPaise !== null && !b.costEstimated)?.costPerKgPaise ?? null) : null,
+      stockValuePaise: showCost ? mine.reduce((s, b) => s + (b.costPerKgPaise === null ? 0 : costOfGrams(b.onHandG, b.costPerKgPaise)), 0) : null,
+      batches: mine.map((b) => ({ id: b.id, origin: b.origin, supplier: b.supplier, landedAt: b.landedAt, grossReceived: b.grossReceived, onHandG: b.onHandG, reservedG: b.reservedG, costPerKgPaise: showCost ? b.costPerKgPaise : null, costEstimated: showCost && b.costEstimated })),
     };
   });
 }
 
 /** Records today's fresh stock for a product. Fresh stock expires at the end of the day (D-042). */
-export async function receiveStock(storeId: number, input: { productId: number; grams: number; origin?: string; supplier?: string; landedTime?: string }, actor: { id: number; email: string }): Promise<{ batchId: number }> {
+export async function receiveStock(storeId: number, input: { productId: number; grams: number; origin?: string; supplier?: string; landedTime?: string; costPerKgPaise?: number }, actor: { id: number; email: string }): Promise<{ batchId: number }> {
   const product = await prisma.product.findUnique({ where: { id: input.productId } });
   if (!product || !product.active) throw new AdminError("Choose an active product.");
   const today = istToday();
@@ -56,13 +59,14 @@ export async function receiveStock(storeId: number, input: { productId: number; 
         darkStoreId: storeId, productId: product.id, receivedOn: today, expiresOn: today,
         grossReceived: input.grams, onHandG: input.grams,
         supplier: input.supplier || null, origin: input.origin || null, landedAt,
+        costPerKgPaise: input.costPerKgPaise ?? null, costEstimated: false, // a cost typed by an admin is a real one (D-200)
         lotCode: `ADM-${day}-${product.slug}-${n + 1}`,
       },
     });
     await tx.stockMovement.create({ data: { batchId: batch.id, type: "RECEIVE", grams: input.grams, reason: "Stock entered by admin", byUserId: actor.id } });
     // Orders that were scheduled for today and are waiting for stock take it now.
     await allocateScheduledOrders(tx, storeId, today);
-    await audit(tx, actor.email, "STOCK_RECEIVE", "Batch", batch.id, undefined, { storeId, productId: product.id, grams: input.grams });
+    await audit(tx, actor.email, "STOCK_RECEIVE", "Batch", batch.id, undefined, { storeId, productId: product.id, grams: input.grams, costPerKgPaise: input.costPerKgPaise ?? null });
     return batch.id;
   });
   return { batchId };

@@ -8,4 +8,6 @@ export interface WasteReport {
   byReason: Array<{ name: string; grams: number }>;
   byProduct: Array<{ name: string; receivedG: number; wastedG: number; pct: number }>;
   byDay: Array<{ label: string; grams: number }>;
+  /** The money side, only for roles with costs.view (D-200). */
+  cost: { wastedPaise: number; receivedPaise: number; byProduct: Array<{ name: string; paise: number }>; unknownG: number } | null;
 }

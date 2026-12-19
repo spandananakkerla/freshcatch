@@ -34,6 +34,7 @@ export const receiveStockSchema = z.object({
   grams: z.number().int().min(100, "Enter at least 0.1 kg").max(500_000, "That is more than 500 kg: please check"),
   origin: z.string().trim().max(80).optional(),
   supplier: z.string().trim().max(80).optional(),
+  costPerKgPaise: z.number().int().min(0, "The cost cannot be negative").max(1_000_000, "That cost per kg is too high: please check").optional(),
   landedTime: z.string().trim().refine((t) => landingTimeProblem(t) === null, "Enter the landing time like 06:15.").optional(),
 });
 

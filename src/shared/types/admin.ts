@@ -12,7 +12,7 @@ export interface AdminCutRow { id: number; cut: CutKey; pricePerKgPaise: number;
 export interface AdminProductRow { id: number; slug: string; name: string; category: CategoryKey; active: boolean; cuts: AdminCutRow[] }
 export interface AdminProductDetail extends AdminProductRow { description: string; imageUrl: string | null; imageId: number | null; tags: TagKey[]; usualLandingTime: string }
 
-export interface AdminBatchRow { id: number; origin: string | null; supplier: string | null; landedAt: Date | null; grossReceived: number; onHandG: number; reservedG: number }
+export interface AdminBatchRow { id: number; origin: string | null; supplier: string | null; landedAt: Date | null; grossReceived: number; onHandG: number; reservedG: number; costPerKgPaise: number | null; costEstimated: boolean }
 export interface AdminStockRow {
   productId: number;
   name: string;
@@ -23,6 +23,8 @@ export interface AdminStockRow {
   boardNetG: number; // what the Catch Board shows for this product: free stock x the best cut's yield (net of trimming)
   usualLandingTime: string; // "HH:MM" IST, set in the product form
   lastOrigin: string | null; // the origin of this product's latest lot at this store that had one; starts the Add stock form
+  lastCostPerKgPaise: number | null; // the cost of the latest real (not estimated) lot; only for roles with costs.view (D-200)
+  stockValuePaise: number | null; // what the stock in store cost, from the lots with a cost; only for roles with costs.view
   tomorrowDemandG: number; // gross grams that orders scheduled for a later day will need
   targetG: number | null; // the store's usual daily target
   batches: AdminBatchRow[];

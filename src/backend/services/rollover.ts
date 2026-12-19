@@ -1,6 +1,7 @@
 import { TRACKING_MODE } from "@/backend/config";
 import { prisma } from "@/backend/db/client";
 import { allocateScheduledOrders, scheduledDemand } from "@/backend/services/stock";
+import { estimateCostPerKgPaise } from "@/shared/rules/cost";
 import { landingClockFor } from "@/shared/rules/landing-times";
 import { istToday } from "@/shared/rules/time";
 
@@ -40,7 +41,7 @@ export async function ensureTodayStock(store: { id: number; dailyStockTemplate: 
         const template = (store.dailyStockTemplate ?? {}) as Record<string, number>;
         // Orders scheduled for today were placed yesterday: buy extra to cover them on top of the usual target (D-075).
         const demand = await scheduledDemand(tx, store.id, today);
-        const products = hasToday ? [] : await tx.product.findMany({ where: { slug: { in: Object.keys(template) }, active: true }, select: { id: true, slug: true, usualLandingTime: true } });
+        const products = hasToday ? [] : await tx.product.findMany({ where: { slug: { in: Object.keys(template) }, active: true }, select: { id: true, slug: true, usualLandingTime: true, cuts: { where: { active: true }, select: { pricePerKgPaise: true, yieldPercent: true } } } });
         const now = new Date();
         for (const p of products) {
           const base = template[p.slug];
@@ -64,6 +65,8 @@ export async function ensureTodayStock(store: { id: number; dailyStockTemplate: 
               lotCode: `DEMO-${dayKey}-${p.slug}`,
               origin: prev?.origin ?? null,
               landedAt,
+              costPerKgPaise: estimateCostPerKgPaise(p.cuts), // a demo estimate, labelled as one (D-200)
+              costEstimated: true,
             },
           });
           await tx.stockMovement.create({ data: { batchId: batch.id, type: "RECEIVE", grams, reason: (demand.get(p.id) ?? 0) > 0 ? `Demo: daily stock plus ${demand.get(p.id)} g for scheduled orders` : "Demo: daily stock" } });
