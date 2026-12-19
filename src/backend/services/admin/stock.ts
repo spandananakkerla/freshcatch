@@ -2,7 +2,7 @@ import { formatWeight } from "@/shared/format";
 import { prisma } from "@/backend/db/client";
 import { AdminError } from "@/backend/services/admin/catalogue";
 import { audit } from "@/backend/services/admin/audit";
-import { allocateScheduledOrders } from "@/backend/services/stock";
+import { allocateScheduledOrders, type Tx } from "@/backend/services/stock";
 import type { CategoryKey } from "@/shared/labels";
 import { landingClockFor } from "@/shared/rules/landing-times";
 import { costOfGrams } from "@/shared/rules/cost";
@@ -43,7 +43,7 @@ export async function getStockOverview(storeId: number, showCost = false): Promi
 }
 
 /** Records today's fresh stock for a product. Fresh stock expires at the end of the day (D-042). */
-export async function receiveStock(storeId: number, input: { productId: number; grams: number; origin?: string; supplier?: string; landedTime?: string; costPerKgPaise?: number }, actor: { id: number; email: string }): Promise<{ batchId: number }> {
+export async function receiveStock(storeId: number, input: { productId: number; grams: number; origin?: string; supplier?: string; landedTime?: string; costPerKgPaise?: number }, actor: { id: number; email: string }, after?: (tx: Tx, batchId: number) => Promise<void>): Promise<{ batchId: number }> {
   const product = await prisma.product.findUnique({ where: { id: input.productId } });
   if (!product || !product.active) throw new AdminError("Choose an active product.");
   const today = istToday();
@@ -67,6 +67,7 @@ export async function receiveStock(storeId: number, input: { productId: number; 
     // Orders that were scheduled for today and are waiting for stock take it now.
     await allocateScheduledOrders(tx, storeId, today);
     await audit(tx, actor.email, "STOCK_RECEIVE", "Batch", batch.id, undefined, { storeId, productId: product.id, grams: input.grams, costPerKgPaise: input.costPerKgPaise ?? null });
+    if (after) await after(tx, batch.id); // runs in the same step, so a receipt and its lot cannot get out of step (D-201)
     return batch.id;
   });
   return { batchId };

@@ -772,3 +772,42 @@ model EmailOutbox {
 
   @@index([createdAt])
 }
+
+// Suppliers and goods received with a quality check (D-201).
+model Supplier {
+  id               Int      @id @default(autoincrement())
+  name             String   @unique
+  phone            String?
+  city             String?
+  gstin            String?
+  supplies         String? // what they supply, in words
+  paymentTermsDays Int      @default(0) // days after the invoice that payment is due
+  notes            String?
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+
+  receipts Receipt[]
+}
+
+model Receipt {
+  id             Int      @id @default(autoincrement())
+  darkStoreId    Int
+  supplierId     Int?
+  productId      Int
+  receivedAt     DateTime @default(now())
+  weighedG       Int // what arrived, weighed as received (before trimming)
+  acceptedG      Int // what passed the check and became a stock lot
+  rejectedG      Int
+  costPerKgPaise Int?
+  tempC          Float? // temperature of the delivery on arrival
+  quality        String // OK, BORDERLINE or REJECTED
+  rejectReason   String?
+  note           String?
+  batchId        Int? // the stock lot made from the accepted part
+  byUserId       Int?
+
+  supplier Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+
+  @@index([darkStoreId, receivedAt])
+  @@index([supplierId])
+}

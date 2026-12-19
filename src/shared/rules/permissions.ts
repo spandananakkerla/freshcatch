@@ -9,6 +9,8 @@ export const PERMISSIONS: Record<string, readonly [string, string, string]> = {
   "orders.update": ["Orders", "Move orders through the stages", "Confirmed to Delivered. Delivering uses the reserved stock."],
   "orders.cancel": ["Orders", "Cancel orders", "Returns the stock and the slot place and refunds the payment."],
   "finance.view": ["Finance", "See payments, refunds and the GST report", "Every payment and refund, cash on delivery to collect, and GST by code. Includes the CSV downloads."],
+  "suppliers.manage": ["Suppliers", "Add and edit suppliers", "Name, contact, GSTIN, payment terms, and switching a supplier off."],
+  "receiving.record": ["Suppliers", "Record goods received with a quality check", "Weight, temperature, accept or reject. The accepted part becomes a stock lot."],
   "costs.view": ["Finance", "See purchase costs and margins", "What stock cost to buy, the cost of waste, and the margin on sales."],
   "stock.view": ["Stock", "See daily stock", "What is in the store and what is reserved."],
   "stock.adjust": ["Stock", "Add, correct and write off stock", "Changes what customers see on the Catch Board."],
@@ -41,8 +43,8 @@ export interface SystemRole { key: string; name: string; description: string; pe
 export const SYSTEM_ROLES: readonly SystemRole[] = [
   { key: "owner", name: "Owner", description: "Everything, including the team, roles and settings.", permissions: ALL_PERMISSIONS },
   { key: "manager", name: "Manager", description: "Runs the stores day to day. Cannot manage the team or change settings.", permissions: but("team.manage", "settings.edit", "outbox.secrets") },
-  { key: "operator", name: "Store operator", description: "Works in their own stores: orders, stock, and the customers and tickets of those stores.", permissions: ["orders.view", "orders.update", "orders.cancel", "stock.view", "stock.adjust", "customers.view", "customers.contacts", "tickets.view", "tickets.reply"] },
-  { key: "catalogue", name: "Catalogue", description: "Looks after products, prices, categories and stock. No customers or orders.", permissions: ["products.view", "products.edit", "categories.edit", "stock.view", "stock.adjust", "costs.view", "reviews.view"] },
+  { key: "operator", name: "Store operator", description: "Works in their own stores: orders, stock, and the customers and tickets of those stores.", permissions: ["orders.view", "orders.update", "orders.cancel", "stock.view", "stock.adjust", "receiving.record", "customers.view", "customers.contacts", "tickets.view", "tickets.reply"] },
+  { key: "catalogue", name: "Catalogue", description: "Looks after products, prices, categories and stock. No customers or orders.", permissions: ["products.view", "products.edit", "categories.edit", "stock.view", "stock.adjust", "receiving.record", "suppliers.manage", "costs.view", "reviews.view"] },
   { key: "support", name: "Support", description: "Helps customers in every store: tickets, customers, orders and Jinn traces. Cannot change prices or stock.", permissions: ["orders.view", "customers.view", "customers.contacts", "scope.all_stores", "tickets.view", "tickets.reply", "reviews.view", "reviews.moderate", "chats.view"] },
   { key: "viewer", name: "Viewer", description: "Read only: sales, orders, stock, products, customers and tickets.", permissions: ["overview.revenue", "orders.view", "stock.view", "products.view", "customers.view", "tickets.view", "reviews.view"] },
 ];
@@ -74,6 +76,8 @@ export const PAGE_PERMISSION: Record<string, string | null> = {
   "/admin/reviews": "reviews.view",
   "/admin/customers": "customers.view",
   "/admin/stock": "stock.view",
+  "/admin/receiving": "receiving.record",
+  "/admin/suppliers": "suppliers.manage",
   "/admin/trace": "stock.view",
   "/admin/wastage": "stock.view",
   "/admin/products": "products.view",
