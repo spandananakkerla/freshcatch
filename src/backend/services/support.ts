@@ -1,4 +1,5 @@
 import { prisma } from "@/backend/db/client";
+import { redactCardNumbers } from "@/shared/rules/redact";
 import type { AccountProfile, MessageAuthorKey, TicketDetail, TicketPriorityKey, TicketSourceKey, TicketStatusKey, TicketSummary } from "@/shared/types/support";
 
 /** The user's own tickets, newest first. */
@@ -43,7 +44,7 @@ export async function getTicketForUser(userId: number, ticketId: number): Promis
 
 /** The customer adds a comment to their own open ticket. A comment on a resolved ticket reopens it. */
 export async function addCustomerComment(userId: number, ticketId: number, body: string): Promise<void> {
-  const text = body.trim();
+  const text = redactCardNumbers(body.trim());
   if (text.length < COMMENT_MIN) throw new SupportError("Please write a few words.");
   if (text.length > COMMENT_MAX) throw new SupportError(`Please keep it under ${COMMENT_MAX} characters.`);
   const t = await prisma.supportTicket.findFirst({ where: { id: ticketId, userId }, select: { id: true, status: true } });

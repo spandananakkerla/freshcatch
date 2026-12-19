@@ -9,6 +9,7 @@ import { tryCreateTicket, type SourceItem, type StoreCtx } from "@/backend/servi
 import { rateLimit } from "@/backend/security/rate-limit";
 import { ttlCache } from "@/backend/services/ttl-cache";
 import { replyLang } from "@/shared/rules/jinn-text";
+import { redactCardNumbers } from "@/shared/rules/redact";
 import { cleanReply, refusalReply, escalateReply, extractCitations, sanitiseMessage, ticketLimitReply, understand, validateReply } from "@/shared/rules/jinn";
 
 // One chat turn, start to finish (PLAN section 4): who may chat, how often, what is allowed through, which engine
@@ -49,7 +50,7 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
   const who = input.user ? `u${input.user.id}` : `ip${input.ip}`;
   if (!input.skipRateLimit && (!rateLimit(`chat-min:${who}`, perMin, 60_000) || !rateLimit(`chat-day:${who}`, perDay, 86_400_000))) throw new ChatError("You're sending messages very quickly. Please wait a little and try again.", 429);
 
-  const message = sanitiseMessage(input.message);
+  const message = redactCardNumbers(sanitiseMessage(input.message)); // a card number never reaches the AI, a ticket, the saved chat or the trace (D-185)
   if (!message) throw new ChatError("Please type a message.", 400);
 
   // History is kept for logged-in customers only, and only in their own session.
