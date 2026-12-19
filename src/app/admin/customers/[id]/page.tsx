@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import AdminCustomerView from "@/frontend/views/admin/AdminCustomerView";
-import { requireAdminContext } from "@/backend/auth/admin";
+import { requireAdminContext, storeScope } from "@/backend/auth/admin";
 import { getCustomer } from "@/backend/services/admin/customers";
 import { pageLimit } from "@/shared/rules/paging";
 
@@ -12,7 +12,7 @@ export default async function AdminCustomerPage({ params, searchParams }: { para
   const { ctx } = await requireAdminContext();
   const id = Number((await params).id);
   const limit = pageLimit((await searchParams).limit);
-  const found = Number.isInteger(id) && id > 0 ? await getCustomer(id, limit) : null;
+  const found = Number.isInteger(id) && id > 0 ? await getCustomer(id, limit, storeScope(ctx)) : null;
   if (!found) notFound();
   return <AdminCustomerView customer={found.customer} totalOrders={found.totalOrders} storeIds={ctx.stores.map((s) => s.id)} />;
 }

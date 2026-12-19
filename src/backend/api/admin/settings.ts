@@ -6,7 +6,7 @@ import { settingsSchema } from "@/backend/validation/admin";
 
 // Slots and settings of the store the admin is working in, plus the global ones (D-108).
 export async function PATCH(req: Request) {
-  const g = await adminApiGuard();
+  const g = await adminApiGuard({ head: true });
   if (g instanceof NextResponse) return g;
   if (!g.ctx.current) return NextResponse.json({ error: "You are not assigned to any store." }, { status: 403 });
   const parsed = settingsSchema.safeParse(await req.json().catch(() => null));

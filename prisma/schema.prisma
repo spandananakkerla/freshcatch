@@ -17,6 +17,12 @@ enum Role {
   ADMIN
 }
 
+// Two kinds of admin (D-188). A head admin does everything; a store admin works only on the stores they are assigned to.
+enum AdminLevel {
+  HEAD
+  STORE
+}
+
 enum Category {
   CHICKEN
   MUTTON
@@ -142,6 +148,7 @@ model User {
   phone        String?
   passwordHash String
   role         Role     @default(CUSTOMER)
+  adminLevel   AdminLevel @default(HEAD) // only read for admins; every admin that existed before D-188 stays HEAD
   createdAt    DateTime @default(now())
 
   addresses    Address[]

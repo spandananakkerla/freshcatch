@@ -13,7 +13,7 @@ const schema = z.object({
 
 // One category's photo, place in the row or description (admin only).
 export async function PATCH(req: Request) {
-  const g = await adminApiGuard();
+  const g = await adminApiGuard({ head: true });
   if (g instanceof NextResponse) return g;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: firstIssue(parsed.error.issues) }, { status: 400 });

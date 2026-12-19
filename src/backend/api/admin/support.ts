@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { adminApiGuard } from "@/backend/auth/admin";
+import { adminApiGuard, storeScope } from "@/backend/auth/admin";
 import { adminFail } from "@/backend/api/admin/_http";
 import { setTicketStatus, staffReply } from "@/backend/services/admin/support";
 
@@ -21,7 +21,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const parsed = replySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Please write a reply." }, { status: 400 });
   try {
-    await staffReply(id, parsed.data.body, g.user);
+    await staffReply(id, parsed.data.body, g.user, storeScope(g.ctx));
     return NextResponse.json({ ok: true });
   } catch (e) { return adminFail(e, "ticket reply"); }
 }
@@ -35,7 +35,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const parsed = statusSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Choose a status." }, { status: 400 });
   try {
-    await setTicketStatus(id, parsed.data.status, g.user);
+    await setTicketStatus(id, parsed.data.status, g.user, storeScope(g.ctx));
     return NextResponse.json({ ok: true });
   } catch (e) { return adminFail(e, "ticket status"); }
 }

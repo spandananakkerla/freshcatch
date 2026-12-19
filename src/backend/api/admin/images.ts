@@ -6,7 +6,7 @@ import { imageSet } from "@/shared/images";
 
 // Upload a picture (admin only). Returns its id and addresses; the product form then saves the id with the product.
 export async function POST(req: Request) {
-  const g = await adminApiGuard();
+  const g = await adminApiGuard({ head: true });
   if (g instanceof NextResponse) return g;
   if (!rateLimit(`upload:${g.user.id}`, 30, 60_000)) return NextResponse.json({ error: "Too many uploads. Please wait a moment." }, { status: 429 });
   const form = await req.formData().catch(() => null);
