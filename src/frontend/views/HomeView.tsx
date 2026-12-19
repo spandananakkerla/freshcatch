@@ -4,12 +4,11 @@ import OpenLocationButton from "@/frontend/components/layout/OpenLocationButton"
 import LocationRequired from "@/frontend/components/layout/LocationRequired";
 import CookingBox from "@/frontend/components/product/CookingBox";
 import ProductIcon, { kindForCategory } from "@/frontend/components/ui/ProductIcon";
-import { CATEGORY_LABELS, TAG_LABELS, type CategoryKey, type TagKey } from "@/shared/labels";
+import { TAG_LABELS, type CategoryKey, type TagKey } from "@/shared/labels";
 import type { HomeCategory } from "@/shared/types/categories";
 import type { ProductView } from "@/shared/types/catalogue";
 import type { SlotDays } from "@/shared/types/slots";
 
-const CATS = Object.keys(CATEGORY_LABELS) as CategoryKey[];
 const OCCASIONS: TagKey[] = ["BIRYANI", "CURRY", "GRILL_BBQ", "HIGH_PROTEIN_KETO"];
 const places = (n: number) => `${n} ${n === 1 ? "place" : "places"} left`;
 
@@ -100,8 +99,8 @@ export default function HomeView({ storeName, slots, products, selectedCategory:
             </div>
             <ul className="chips" aria-label="Filter the board by category">
               <li><Link href="/" className={`chip${!cat ? " on" : ""}`} aria-current={!cat ? "true" : undefined}>All</Link></li>
-              {CATS.map((c) => (
-                <li key={c}><Link href={`/?category=${c}`} className={`chip${cat === c ? " on" : ""}`} aria-current={cat === c ? "true" : undefined}>{CATEGORY_LABELS[c]}</Link></li>
+              {categories.map((cc) => cc.key).map((c) => (
+                <li key={c}><Link href={`/?category=${c}`} className={`chip${cat === c ? " on" : ""}`} aria-current={cat === c ? "true" : undefined}>{categories.find((cc) => cc.key === c)?.label ?? c}</Link></li>
               ))}
             </ul>
             {board.length === 0 ? (
@@ -122,7 +121,7 @@ export default function HomeView({ storeName, slots, products, selectedCategory:
         <section className="sec" aria-labelledby="cats-title">
           <h2 id="cats-title">Shop by category</h2>
           <ul className="cats4">
-            {(categories.length ? categories : CATS.map((key) => ({ key, label: CATEGORY_LABELS[key], blurb: null, images: null }))).map((cat) => (
+            {categories.map((cat) => (
               <li key={cat.key}>
                 <Link href={`/products?category=${cat.key}`} className="card cat4">
                   <div className="pic">{cat.images ? <img src={cat.images.medium} alt="" loading="lazy" /> : <ProductIcon kind={kindForCategory(cat.key)} mode="fill" size={64} />}</div>

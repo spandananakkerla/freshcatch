@@ -4,9 +4,9 @@ import ProductBrowser from "@/frontend/components/product/ProductBrowser";
 import type { ProductFilterState } from "@/shared/rules/product-filter";
 import type { ProductView } from "@/shared/types/catalogue";
 
-interface Props { storeName: string | null; products: ProductView[]; filters: ProductFilterState }
+interface Props { storeName: string | null; products: ProductView[]; filters: ProductFilterState; categories: Array<{ key: string; label: string }> }
 
-export default function ProductsView({ storeName, products, filters }: Props) {
+export default function ProductsView({ storeName, products, filters, categories }: Props) {
   const crumbs = <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> › <span aria-current="page">Products</span></nav>;
 
   if (!storeName) {
@@ -26,7 +26,7 @@ export default function ProductsView({ storeName, products, filters }: Props) {
         <p>Prices are per kg. Choose your cut and pack size on each product page.</p>
       </div>
 
-      <ProductBrowser products={products} initial={filters} />
+      <ProductBrowser products={products} initial={filters} categories={categories} />
     </div>
   );
 }

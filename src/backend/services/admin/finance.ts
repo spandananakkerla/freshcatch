@@ -2,6 +2,7 @@ import { prisma } from "@/backend/db/client";
 import { gstBreakdown, SAC_CLEANING, SAC_DELIVERY } from "@/shared/rules/gst";
 import { istToday } from "@/shared/rules/time";
 import type { CategoryKey } from "@/shared/labels";
+import { categoryMap } from "@/backend/services/categories";
 import { costOfGrams, marginPct } from "@/shared/rules/cost";
 import type { GstCodeRow, GstReport, InvoiceRow, LedgerRow, LedgerSummary, MarginReport } from "@/shared/types/finance";
 
@@ -44,6 +45,7 @@ export async function gstReport(storeIds: number[], days: number): Promise<GstRe
     orderBy: { id: "asc" },
     include: { darkStore: { select: { name: true, gstin: true } }, user: { select: { name: true } }, slotInstance: { select: { date: true } }, items: { include: { productCut: { select: { product: { select: { category: true } } } } } } },
   });
+  const cats = await categoryMap();
   const codes = new Map<string, GstCodeRow>();
   const invoices: InvoiceRow[] = [];
   const totals = { taxablePaise: 0, cgstPaise: 0, sgstPaise: 0, totalPaise: 0, orders: orders.length };
@@ -56,7 +58,7 @@ export async function gstReport(storeIds: number[], days: number): Promise<GstRe
       g.amountPaise += i.linePaise;
       groups.set(key, g);
     }
-    const b = gstBreakdown({ items: [...groups.values()], cleaningPaise: o.items.reduce((s, i) => s + i.cleaningFeePaise, 0), deliveryPaise: o.deliveryFeePaise, itemsPercent: o.gstItemsPercent, feesPercent: o.gstFeesPercent });
+    const b = gstBreakdown({ items: [...groups.values()].map((g) => ({ ...g, hsn: cats.get(g.category)?.hsn })), cleaningPaise: o.items.reduce((s, i) => s + i.cleaningFeePaise, 0), deliveryPaise: o.deliveryFeePaise, itemsPercent: o.gstItemsPercent, feesPercent: o.gstFeesPercent });
     for (const l of b.lines) {
       const label = l.code === SAC_DELIVERY ? "Delivery" : l.code === SAC_CLEANING ? "Clean and scale" : "Goods";
       const k = `${l.code}|${l.ratePercent}`;

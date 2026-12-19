@@ -23,13 +23,6 @@ enum AdminLevel {
   STORE
 }
 
-enum Category {
-  CHICKEN
-  MUTTON
-  FISH
-  PRAWNS
-}
-
 enum Cut {
   WHOLE
   CURRY_CUT
@@ -262,7 +255,8 @@ model Product {
   id               Int      @id @default(autoincrement())
   slug             String   @unique
   name             String
-  category         Category
+  category         String // the key of a ShopCategory (D-202)
+  categoryRef      ShopCategory @relation(fields: [category], references: [key])
   description      String
   imageUrl         String? // a file under /public/products, used when no uploaded image is set
   imageAlt         String?
@@ -644,18 +638,24 @@ model ProductImage {
 
   products   Product[]
   cuts       ProductCut[]
-  categories CategorySetting[]
+  shopCategories ShopCategory[]
 }
 
-// What the home page shows for each category (D-174): its photo, its place in the row and a one-line description.
-// One row per Category value. No photo chosen means the page uses a photo of one of its products.
-model CategorySetting {
-  category  Category      @id
+// A product category (D-202). The four first ones (Chicken, Mutton, Fish, Prawns) came with the shop; an admin can add more, rename them,
+// set their GST code (HSN), photo, order and description, and switch them off. A category with products cannot be deleted.
+model ShopCategory {
+  key       String        @id // CHICKEN, EGGS ... made from the name, never changed
+  name      String        @unique
+  hsn       String        @default("0000") // the HSN code printed on invoices for goods in this category
   sortOrder Int           @default(0)
   blurb     String?
   imageId   Int?
   image     ProductImage? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  active    Boolean       @default(true)
+  createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
+
+  products Product[]
 }
 
 // Saved AI recipes, one row per product cut, so the AI is asked about a cut only once (D-063, D-105).

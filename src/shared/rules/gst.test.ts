@@ -47,3 +47,14 @@ test("a wrong GSTIN is refused with a plain message", () => {
   assert.notEqual(gstinProblem(good.slice(0, 14) + (good[14] === "A" ? "B" : "A")), null);
   assert.equal(gstinProblem(good.toLowerCase()), null);
 });
+
+test("an invoice line uses the GST code of its category, and falls back to the built-in code (D-202)", () => {
+  const items = [
+    { description: "Farm eggs, tray", category: "FARM_EGGS", amountPaise: 20000, hsn: "0407" },
+    { description: "Rohu, whole", category: "FISH", amountPaise: 30000 },
+    { description: "Unknown thing", category: "MYSTERY", amountPaise: 1000 },
+  ];
+  const b = gstBreakdown({ items, cleaningPaise: 0, deliveryPaise: 0, itemsPercent: 0, feesPercent: 18 });
+  assert.deepEqual(b.lines.map((l) => l.code), ["0407", "0302", "0000"]);
+  assert.equal(b.totals.totalPaise, 51000);
+});

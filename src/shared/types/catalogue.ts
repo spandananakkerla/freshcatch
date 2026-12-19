@@ -26,6 +26,8 @@ export interface ProductView {
   slug: string;
   name: string;
   category: CategoryKey;
+  /** The category's name as the admin wrote it (D-202). */
+  categoryName: string;
   description: string;
   imageUrl: string | null;
   imageAlt: string | null;

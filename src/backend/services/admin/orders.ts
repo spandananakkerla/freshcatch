@@ -1,4 +1,5 @@
 import { prisma } from "@/backend/db/client";
+import { categoryMap } from "@/backend/services/categories";
 import { maskAddress, maskEmail, maskPhone } from "@/shared/rules/mask";
 import { audit } from "@/backend/services/admin/audit";
 import { AdminError } from "@/backend/services/admin/catalogue";
@@ -39,7 +40,7 @@ function nextStep(status: OrderStatusKey): OrderStatusKey | null {
 export async function getAdminOrder(storeIds: number[], orderId: number, full = true): Promise<AdminOrderDetail | null> {
   const o = await prisma.order.findFirst({ where: { id: orderId, darkStoreId: { in: storeIds } }, include: { ...orderDetailInclude, user: { select: { name: true, email: true, phone: true } } } });
   if (!o) return null;
-  const detail = toOrderDetail(o);
+  const detail = toOrderDetail(o, await categoryMap());
   const next = nextStep(detail.status);
   const waiting = o.stockPending && next && FLOW.indexOf(next) > FLOW.indexOf("CONFIRMED");
   return {

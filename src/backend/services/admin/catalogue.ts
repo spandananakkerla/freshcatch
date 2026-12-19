@@ -3,7 +3,8 @@ import { prisma } from "@/backend/db/client";
 import { audit } from "@/backend/services/admin/audit";
 import { imageExists } from "@/backend/services/images";
 import type { ProductInput } from "@/backend/validation/admin";
-import type { CategoryKey, CutKey, TagKey } from "@/shared/labels";
+import { categoryLabel, type CategoryKey, type CutKey, type TagKey } from "@/shared/labels";
+import { categoryMap } from "@/backend/services/categories";
 import { cutProblems, slugify } from "@/shared/rules/catalogue";
 import type { AdminProductDetail, AdminProductRow } from "@/shared/types/admin";
 
@@ -16,9 +17,9 @@ export class AdminError extends Error {
 const include = { cuts: { orderBy: { pricePerKgPaise: "asc" as const } }, tags: true };
 type Row = Awaited<ReturnType<typeof prisma.product.findFirstOrThrow<{ include: typeof include }>>>;
 
-function toRow(p: Row): AdminProductRow {
+function toRow(p: Row, names: Map<string, { name: string }>): AdminProductRow {
   return {
-    id: p.id, slug: p.slug, name: p.name, category: p.category as CategoryKey, active: p.active,
+    id: p.id, slug: p.slug, name: p.name, category: p.category as CategoryKey, categoryName: names.get(p.category)?.name ?? categoryLabel(p.category), active: p.active,
     cuts: p.cuts.map((c) => ({ id: c.id, cut: c.cut as CutKey, pricePerKgPaise: c.pricePerKgPaise, yieldPercent: c.yieldPercent, servesMin: c.servesPer500gMin, servesMax: c.servesPer500gMax, active: c.active, imageId: c.imageId })),
   };
 }
@@ -30,12 +31,13 @@ async function checkImages(input: ProductInput) {
 }
 
 export async function listAdminProducts(): Promise<AdminProductRow[]> {
-  return (await prisma.product.findMany({ include, orderBy: [{ category: "asc" }, { name: "asc" }] })).map(toRow);
+  const names = await categoryMap(true);
+  return (await prisma.product.findMany({ include, orderBy: [{ category: "asc" }, { name: "asc" }] })).map((p) => toRow(p, names));
 }
 
 export async function getAdminProduct(id: number): Promise<AdminProductDetail | null> {
   const p = await prisma.product.findUnique({ where: { id }, include });
-  return p ? { ...toRow(p), description: p.description, imageUrl: p.imageUrl, imageId: p.imageId, tags: p.tags.map((t) => t.tag as TagKey), usualLandingTime: p.usualLandingTime ?? usualLandingClock(p.slug) } : null;
+  return p ? { ...toRow(p, await categoryMap(true)), description: p.description, imageUrl: p.imageUrl, imageId: p.imageId, tags: p.tags.map((t) => t.tag as TagKey), usualLandingTime: p.usualLandingTime ?? usualLandingClock(p.slug) } : null;
 }
 
 function check(input: ProductInput) {
@@ -44,8 +46,16 @@ function check(input: ProductInput) {
   if (problems.length) throw new AdminError(problems[0]);
 }
 
+/** The category of a product must exist, and a new product (or a product moved) needs it switched on (D-202). */
+async function checkCategory(key: string, current?: string) {
+  const c = await prisma.shopCategory.findUnique({ where: { key }, select: { active: true } });
+  if (!c) throw new AdminError("Choose a category that exists.");
+  if (!c.active && key !== current) throw new AdminError("That category is switched off. Choose another one, or switch it on first.");
+}
+
 export async function createProduct(input: ProductInput, actor: string): Promise<{ id: number }> {
   check(input);
+  await checkCategory(input.category);
   await checkImages(input);
   const slug = input.slug || slugify(input.name);
   if (!slug) throw new AdminError("Enter a name that has letters or numbers.");
@@ -70,6 +80,7 @@ export async function updateProduct(id: number, input: ProductInput, actor: stri
   const before = await getAdminProduct(id);
   if (!before) throw new AdminError("Product not found.", 404);
   check(input);
+  await checkCategory(input.category, before.category);
   await checkImages(input);
   await prisma.$transaction(async (tx) => {
     await tx.product.update({ where: { id }, data: { name: input.name, category: input.category, description: input.description, active: input.active, ...(input.usualLandingTime ? { usualLandingTime: input.usualLandingTime } : {}), ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl || null } : {}), ...(input.imageId !== undefined ? { imageId: input.imageId, imageAlt: input.imageId || input.imageUrl ? input.name : null } : {}) } });

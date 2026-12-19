@@ -4,7 +4,7 @@ import { filterProducts, filtersFromParams, isFiltered, paramsFromFilters, EMPTY
 import type { ProductView } from "../types/catalogue";
 
 const p = (id: number, name: string, category: ProductView["category"], from: number, o: Partial<ProductView> = {}): ProductView => ({
-  id, slug: name.toLowerCase(), name, category, description: `${name} description`, imageUrl: null, imageAlt: null, images: null, tags: [],
+  id, slug: name.toLowerCase(), name, category, categoryName: category, description: `${name} description`, imageUrl: null, imageAlt: null, images: null, tags: [],
   cuts: [{ id: id * 10, cut: "WHOLE", pricePerKgPaise: from, yieldPercent: 70, servesMin: 2, servesMax: 3, pieces: null, maxNetG: 1000, available: true, images: null }],
   fromPricePerKgPaise: from, availableGrossG: 5000, stockState: "IN_STOCK", origin: null, landedAt: null, leftNetG: 3000, leftPct: 60, ...o,
 });
@@ -37,7 +37,8 @@ test("sorting", () => {
 test("filters survive a round trip through the web address, and bad values are ignored", () => {
   const f = { q: "rohu", category: "FISH" as const, tag: "CURRY" as const, cut: "WHOLE" as const, inStockOnly: true, maxPrice: 300, sort: "price-asc" as const };
   assert.deepEqual(filtersFromParams(new URLSearchParams(paramsFromFilters(f))), f);
-  assert.deepEqual(JSON.parse(JSON.stringify(filtersFromParams(new URLSearchParams("category=NOPE&sort=zzz&max=-5&tag=x")))), EMPTY_FILTERS); // JSON drops the unset (undefined) keys
+  assert.deepEqual(JSON.parse(JSON.stringify(filtersFromParams(new URLSearchParams("category=not a key&sort=zzz&max=-5&tag=x")))), EMPTY_FILTERS); // JSON drops the unset (undefined) keys
+  assert.equal(filtersFromParams(new URLSearchParams("category=FARM_EGGS")).category, "FARM_EGGS", "a new category from the admin is a valid filter");
   assert.equal(paramsFromFilters(EMPTY_FILTERS), "");
   assert.equal(isFiltered(EMPTY_FILTERS), false);
   assert.equal(isFiltered({ ...EMPTY_FILTERS, q: "a" }), true);

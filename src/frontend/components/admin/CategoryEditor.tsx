@@ -13,12 +13,16 @@ export default function CategoryEditor({ c }: { c: AdminCategoryRow }) {
   const [thumb, setThumb] = useState<string | null>(c.chosenThumb);
   const [sortOrder, setSortOrder] = useState(c.sortOrder);
   const [blurb, setBlurb] = useState(c.blurb ?? "");
+  const [name, setName] = useState(c.label);
+  const [hsn, setHsn] = useState(c.hsn);
+  const [active, setActive] = useState(c.active);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function save() {
     setBusy(true); setMsg(null);
-    const res = await fetch("/api/admin/categories", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ category: c.key, sortOrder, blurb: blurb.trim() || null, imageId }) }).catch(() => null);
+    const res = await fetch("/api/admin/categories", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ category: c.key, name, hsn, active, sortOrder, blurb: blurb.trim() || null, imageId }) }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
     setBusy(false);
     if (!res || !res.ok) return setMsg({ ok: false, text: data?.error ?? "That could not be saved. Please try again." });
@@ -64,8 +68,16 @@ export default function CategoryEditor({ c }: { c: AdminCategoryRow }) {
           <input id={`ord-${c.key}`} type="number" min={1} max={99} value={sortOrder} onChange={(e) => setSortOrder(Number(e.target.value))} />
         </div>
       </div>
-      <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 14 }}>
+      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", marginTop: 14, alignItems: "end" }}>
+        <div className="field" style={{ margin: 0 }}><label htmlFor={`nm-${c.key}`}>Name</label><input id={`nm-${c.key}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={30} /></div>
+        <div className="field" style={{ margin: 0 }}><label htmlFor={`hsn-${c.key}`}>GST code (HSN)</label><input id={`hsn-${c.key}`} inputMode="numeric" value={hsn} onChange={(e) => setHsn(e.target.value)} maxLength={8} /></div>
+        <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Shown in the shop</label>
+      </div>
+      <p className="muted" style={{ margin: "8px 0 0", fontSize: 13 }}>{c.productCount} {c.productCount === 1 ? "product" : "products"} in this category. Switching it off hides it from the shop; it needs all its products switched off first.</p>
+      <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 14, flexWrap: "wrap" }}>
         <button type="button" className="btn cta" onClick={save} disabled={busy}>{busy ? <FishBusy label="Saving..." /> : "Save"}</button>
+        {c.productCount === 0 && !confirmDelete && <button type="button" className="btn out" onClick={() => setConfirmDelete(true)} disabled={busy}>Delete category</button>}
+        {c.productCount === 0 && confirmDelete && <><span>Delete {c.label} for good?</span><button type="button" className="btn" disabled={busy} onClick={async () => { setBusy(true); const r = await fetch("/api/admin/categories", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ category: c.key }) }).catch(() => null); const d = await r?.json().catch(() => ({})); setBusy(false); setConfirmDelete(false); if (!r || !r.ok) return setMsg({ ok: false, text: d?.error ?? "That could not be deleted." }); router.refresh(); }}>Yes, delete</button><button type="button" className="btn out" onClick={() => setConfirmDelete(false)}>No</button></>}
         <div role="status" aria-live="polite">{msg && <span className={msg.ok ? "" : "field-error"}>{msg.text}</span>}</div>
       </div>
     </section>

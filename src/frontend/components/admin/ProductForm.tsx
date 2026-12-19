@@ -3,25 +3,24 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { CATEGORY_LABELS, TAG_LABELS, cutLabel, type CategoryKey, type CutKey, type TagKey } from "@/shared/labels";
+import { TAG_LABELS, cutLabel, type CategoryKey, type CutKey, type TagKey } from "@/shared/labels";
 import { cutProblems, rupeesToPaise } from "@/shared/rules/catalogue";
 import type { AdminProductDetail } from "@/shared/types/admin";
 import ImagePicker from "@/frontend/components/admin/ImagePicker";
 import { imageSet } from "@/shared/images";
 
 const ALL_CUTS: CutKey[] = ["WHOLE", "CURRY_CUT", "BONELESS", "WHOLE_SKIN_ON", "WHOLE_SKIN_OFF"];
-const CATS = Object.keys(CATEGORY_LABELS) as CategoryKey[];
 const TAGS = Object.keys(TAG_LABELS) as TagKey[];
 
 interface CutState { cut: CutKey; existed: boolean; active: boolean; price: string; yield: string; min: string; max: string; imageId: number | null; thumb: string | null }
 
-export default function ProductForm({ product }: { product: AdminProductDetail | null }) {
+export default function ProductForm({ product, categories }: { product: AdminProductDetail | null; categories: Array<{ key: string; label: string }> }) {
   const router = useRouter();
   const errRef = useRef<HTMLDivElement>(null);
   const editing = !!product;
   const [name, setName] = useState(product?.name ?? "");
   const [slug, setSlug] = useState(product?.slug ?? "");
-  const [category, setCategory] = useState<CategoryKey>(product?.category ?? "CHICKEN");
+  const [category, setCategory] = useState<CategoryKey>(product?.category ?? categories[0]?.key ?? "");
   const [description, setDescription] = useState(product?.description ?? "");
   const [imageId, setImageId] = useState<number | null>(product?.imageId ?? null);
   const [imageThumb, setImageThumb] = useState<string | null>(imageSet(product?.imageId, product?.imageUrl)?.thumb ?? null);
@@ -78,7 +77,7 @@ export default function ProductForm({ product }: { product: AdminProductDetail |
           <span className="hint">{editing ? "The address cannot change after the product is created, so existing links keep working." : "Shown as /products/your-address."}</span>
         </div>
         <div className="field"><label htmlFor="pcat">Category</label>
-          <select id="pcat" value={category} onChange={(e) => setCategory(e.target.value as CategoryKey)}>{CATS.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</select></div>
+          <select id="pcat" value={category} onChange={(e) => setCategory(e.target.value as CategoryKey)}>{categories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></div>
         <div className="field"><label htmlFor="plt">Usual landing time (IST)</label><input id="plt" type="time" value={landing} onChange={(e) => setLanding(e.target.value)} required aria-describedby="plt-h" style={{ maxWidth: 160 }} /><span id="plt-h" className="hint">When this product's fresh stock usually lands at the store. It is shown on the Today's Catch Board as "landed" and is the starting time when you add stock.</span></div>
         <div className="field"><label htmlFor="pdesc">Description</label><textarea id="pdesc" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={600} required /></div>
         <ImagePicker id="pimg" label="Photo (optional)" thumb={imageThumb} hint="Shown on the product page and in lists. Without one, a drawing is shown. JPEG, PNG or WebP, up to 5 MB." onChange={(id, thumb) => { setImageId(id); setImageThumb(thumb); }} />

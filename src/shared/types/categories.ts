@@ -7,6 +7,9 @@ export interface HomeCategory { key: CategoryKey; label: string; blurb: string |
 export interface AdminCategoryRow {
   key: CategoryKey;
   label: string;
+  hsn: string;
+  active: boolean;
+  productCount: number;
   sortOrder: number;
   blurb: string | null;
   imageId: number | null; // the photo the admin chose; null means the automatic one is used

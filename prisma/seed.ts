@@ -57,6 +57,11 @@ async function main() {
     create: { name: "Demo Customer", email: CUSTOMER_EMAIL, phone: "9000000000", passwordHash: customerHash, role: "CUSTOMER" },
   });
 
+  // The four categories that come with the shop (D-202). An admin can add more later; existing ones are left as they are.
+  for (const [i, c] of [["CHICKEN", "Chicken", "0207"], ["MUTTON", "Mutton", "0204"], ["FISH", "Fish", "0302"], ["PRAWNS", "Prawns", "0306"]].entries()) {
+    await prisma.shopCategory.upsert({ where: { key: c[0] }, update: {}, create: { key: c[0], name: c[1], hsn: c[2], sortOrder: i + 1 } });
+  }
+
   // Products, tags, cuts
   const productIds = new Map<string, number>();
   for (const p of products) {

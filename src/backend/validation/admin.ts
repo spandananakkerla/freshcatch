@@ -3,7 +3,7 @@ import { slugify } from "@/shared/rules/catalogue";
 import { gstinProblem } from "@/shared/rules/gst";
 import { landingTimeProblem } from "@/shared/rules/landing-times";
 
-const category = z.enum(["CHICKEN", "MUTTON", "FISH", "PRAWNS"]);
+const category = z.string().regex(/^[A-Z][A-Z0-9_]{1,29}$/, "Choose a category"); // it must exist and be switched on: checked in the service (D-202)
 const cut = z.enum(["WHOLE", "CURRY_CUT", "BONELESS", "WHOLE_SKIN_ON", "WHOLE_SKIN_OFF"]);
 const tag = z.enum(["BIRYANI", "CURRY", "GRILL_BBQ", "HIGH_PROTEIN_KETO"]);
 

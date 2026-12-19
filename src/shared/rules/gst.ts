@@ -8,7 +8,7 @@ export const DEFAULT_GST_ITEMS_PERCENT = 0;
 export const DEFAULT_GST_FEES_PERCENT = 18;
 
 /** HSN codes for goods and SAC codes for services, as printed on the invoice. */
-export const HSN: Record<CategoryKey, string> = { FISH: "0302", PRAWNS: "0306", CHICKEN: "0207", MUTTON: "0204" };
+export const HSN: Record<string, string> = { FISH: "0302", PRAWNS: "0306", CHICKEN: "0207", MUTTON: "0204" };
 export const SAC_DELIVERY = "9968";
 export const SAC_CLEANING = "9997";
 
@@ -27,7 +27,7 @@ export function gstLine(description: string, code: string, amountPaise: number, 
 }
 
 export interface GstInput {
-  items: { description: string; category: CategoryKey; amountPaise: number }[];
+  items: { description: string; category: CategoryKey; amountPaise: number; hsn?: string }[]; // hsn comes from the category; the built-in codes are the fallback (D-202)
   cleaningPaise: number;
   deliveryPaise: number;
   itemsPercent: number;
@@ -36,7 +36,7 @@ export interface GstInput {
 
 /** Every line of the order with its tax, and the totals. The total always equals what the customer paid. */
 export function gstBreakdown(i: GstInput): { lines: GstLine[]; totals: GstTotals } {
-  const lines: GstLine[] = i.items.map((x) => gstLine(x.description, HSN[x.category], x.amountPaise, i.itemsPercent));
+  const lines: GstLine[] = i.items.map((x) => gstLine(x.description, x.hsn ?? HSN[x.category] ?? "0000", x.amountPaise, i.itemsPercent));
   if (i.cleaningPaise > 0) lines.push(gstLine("Clean and scale", SAC_CLEANING, i.cleaningPaise, i.feesPercent));
   if (i.deliveryPaise > 0) lines.push(gstLine("Delivery", SAC_DELIVERY, i.deliveryPaise, i.feesPercent));
   const sum = (f: (l: GstLine) => number) => lines.reduce((a, l) => a + f(l), 0);

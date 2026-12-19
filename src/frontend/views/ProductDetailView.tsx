@@ -3,7 +3,7 @@ import ProductTop from "@/frontend/components/product/ProductTop";
 import ProductIcon from "@/frontend/components/ui/ProductIcon";
 import StockBadge from "@/frontend/components/ui/StockBadge";
 import { formatRupees } from "@/shared/format";
-import { CATEGORY_LABELS, TAG_LABELS, cutLabel } from "@/shared/labels";
+import { TAG_LABELS, cutLabel } from "@/shared/labels";
 import { grossForNetG } from "@/shared/rules/weights";
 import ProductReviews from "@/frontend/views/ProductReviews";
 import Stars from "@/frontend/components/ui/Stars";
@@ -16,10 +16,10 @@ interface Props { product: ProductView; storeName: string | null; loggedIn: bool
 export default function ProductDetailView({ product, storeName, loggedIn, cleaningFeePaise, reviews, recipes, aiRecipes }: Props) {
   return (
     <div className="in page">
-      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> › <Link href="/products">Products</Link> › <Link href={`/products?category=${product.category}`}>{CATEGORY_LABELS[product.category]}</Link> › <span aria-current="page">{product.name}</span></nav>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> › <Link href="/products">Products</Link> › <Link href={`/products?category=${product.category}`}>{product.categoryName}</Link> › <span aria-current="page">{product.name}</span></nav>
 
       <ProductTop slug={product.slug} category={product.category} name={product.name} imageAlt={product.imageAlt} images={product.images} cuts={product.cuts} stockState={product.stockState} loggedIn={loggedIn} cleaningFeePaise={cleaningFeePaise} recipes={recipes} aiRecipes={aiRecipes}>
-            <p className="upd">{CATEGORY_LABELS[product.category]}</p>
+            <p className="upd">{product.categoryName}</p>
             <h1 style={{ fontSize: 38 }}>{product.name}</h1>
             <p className="muted" style={{ margin: "8px 0", fontSize: 17 }}>{product.description}</p>
             {reviews.ratings.count > 0 && <p style={{ margin: "4px 0" }}><a href="#rev-h" style={{ textDecoration: "none", color: "inherit" }}><Stars value={reviews.ratings.average} /> <b>{reviews.ratings.average.toFixed(1)}</b> <span className="muted">({reviews.ratings.count} {reviews.ratings.count === 1 ? "review" : "reviews"})</span></a></p>}

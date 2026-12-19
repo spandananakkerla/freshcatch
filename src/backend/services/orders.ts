@@ -1,6 +1,7 @@
 import { prisma } from "@/backend/db/client";
 import { advanceDemoOrders } from "@/backend/services/progress";
 import type { OrderStatusKey } from "@/shared/order-labels";
+import { categoryMap } from "@/backend/services/categories";
 import { gstBreakdown } from "@/shared/rules/gst";
 import type { CategoryKey } from "@/shared/labels";
 import { slotLabel } from "@/shared/rules/slots";
@@ -45,7 +46,7 @@ export const orderDetailInclude = {
 type OrderRow = Awaited<ReturnType<typeof prisma.order.findFirstOrThrow<{ include: typeof orderDetailInclude }>>>;
 
 /** Shapes one order row for display. Shared by the customer's order page and the admin's. */
-export function toOrderDetail(order: OrderRow): OrderDetail {
+export function toOrderDetail(order: OrderRow, cats: Map<string, { hsn: string }> = new Map()): OrderDetail {
   // Identical packs are shown as one line with a pack count.
   const groups = new Map<string, OrderItemGroup>();
   for (const i of order.items) {
@@ -59,7 +60,7 @@ export function toOrderDetail(order: OrderRow): OrderDetail {
   const cleaningPaise = order.items.reduce((s, i) => s + i.cleaningFeePaise, 0);
   const pay = order.payments[0];
   const gst = gstBreakdown({
-    items: [...groups.values()].map((g) => ({ description: `${g.name}, ${g.cutName}`, category: g.category, amountPaise: g.linePaise })),
+    items: [...groups.values()].map((g) => ({ description: `${g.name}, ${g.cutName}`, category: g.category, hsn: cats.get(g.category)?.hsn, amountPaise: g.linePaise })),
     cleaningPaise,
     deliveryPaise: order.deliveryFeePaise,
     itemsPercent: order.gstItemsPercent,
@@ -95,7 +96,7 @@ export function toOrderDetail(order: OrderRow): OrderDetail {
 export async function getOrderForUser(userId: number, orderId: number): Promise<OrderDetail | null> {
   await advanceDemoOrders({ userId, id: orderId });
   const order = await prisma.order.findFirst({ where: { id: orderId, userId }, include: orderDetailInclude });
-  return order ? toOrderDetail(order) : null;
+  return order ? toOrderDetail(order, await categoryMap()) : null;
 }
 
 export async function listAddressesForUser(userId: number): Promise<SavedAddress[]> {

@@ -18,6 +18,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   TICKET_REPLY: "Support ticket reply",
   ADMIN_LEVEL: "Admin role or stores changed",
   ORDER_PACKED: "Order weighed and packed",
+  CATEGORY_CREATE: "Category added",
+  CATEGORY_DELETE: "Category deleted",
   GOODS_RECEIVED: "Goods received",
   SUPPLIER_SAVE: "Supplier saved",
   REVIEW_HIDE: "Review hidden",

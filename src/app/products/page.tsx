@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import ProductsView from "@/frontend/views/ProductsView";
+import { activeCategories } from "@/backend/services/categories";
 import { listProducts } from "@/backend/services/catalogue";
 import { getStoreChoice } from "@/backend/services/store";
 import { filtersFromParams } from "@/shared/rules/product-filter";
@@ -21,5 +22,6 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   for (const [k, v] of Object.entries(sp)) { const one = Array.isArray(v) ? v[0] : v; if (one !== undefined) params.set(k, one); }
   const filters = filtersFromParams(params);
   const products = store ? await listProducts(store, { sort: "name" }) : [];
-  return <ProductsView storeName={store?.name ?? null} products={products} filters={filters} />;
+  const categories = (await activeCategories()).map((c) => ({ key: c.key, label: c.name }));
+  return <ProductsView storeName={store?.name ?? null} products={products} filters={filters} categories={categories} />;
 }

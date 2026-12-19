@@ -9,7 +9,7 @@ export interface AdminStore { id: number; name: string; city: string }
 export interface AdminContext { stores: AdminStore[]; current: AdminStore | null; roleName: string; isOwner: boolean; permissions: string[] }
 
 export interface AdminCutRow { id: number; cut: CutKey; pricePerKgPaise: number; yieldPercent: number; servesMin: number; servesMax: number; active: boolean; imageId: number | null }
-export interface AdminProductRow { id: number; slug: string; name: string; category: CategoryKey; active: boolean; cuts: AdminCutRow[] }
+export interface AdminProductRow { id: number; slug: string; name: string; category: CategoryKey; categoryName: string; active: boolean; cuts: AdminCutRow[] }
 export interface AdminProductDetail extends AdminProductRow { description: string; imageUrl: string | null; imageId: number | null; tags: TagKey[]; usualLandingTime: string }
 
 export interface AdminBatchRow { id: number; origin: string | null; supplier: string | null; landedAt: Date | null; grossReceived: number; onHandG: number; reservedG: number; costPerKgPaise: number | null; costEstimated: boolean }
@@ -17,6 +17,7 @@ export interface AdminStockRow {
   productId: number;
   name: string;
   category: CategoryKey;
+  categoryName: string;
   onHandG: number;
   reservedG: number;
   freeG: number;

@@ -40,7 +40,6 @@ export function filterProducts(all: ProductView[], f: ProductFilterState): Produ
 
 export const isFiltered = (f: ProductFilterState): boolean => !!(f.q || f.category || f.tag || f.cut || f.inStockOnly || f.maxPrice);
 
-const CATEGORIES: CategoryKey[] = ["CHICKEN", "MUTTON", "FISH", "PRAWNS"];
 const TAGS: TagKey[] = ["BIRYANI", "CURRY", "GRILL_BBQ", "HIGH_PROTEIN_KETO"];
 
 /** Reads filters from a web address's query string; anything unknown is ignored. */
@@ -52,7 +51,7 @@ export function filtersFromParams(p: URLSearchParams): ProductFilterState {
   const max = Number(p.get("max"));
   return {
     q: p.get("q")?.slice(0, 80) || undefined,
-    category: cat && CATEGORIES.includes(cat) ? cat : undefined,
+    category: cat && /^[A-Z][A-Z0-9_]{1,29}$/.test(cat) ? cat : undefined, // whether it exists is decided from the database, an unknown one just shows nothing
     tag: tag && TAGS.includes(tag) ? tag : undefined,
     cut: cut && CUT_FILTER_OPTIONS.includes(cut) ? cut : undefined,
     inStockOnly: p.get("instock") === "1",

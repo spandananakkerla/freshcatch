@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import BoardRow, { BoardHead } from "@/frontend/components/ui/BoardRow";
 import AutoRefresh from "@/frontend/components/orders/AutoRefresh";
-import { CATEGORY_LABELS, TAG_LABELS, cutLabel, type CategoryKey, type CutKey, type TagKey } from "@/shared/labels";
+import { TAG_LABELS, cutLabel, type CategoryKey, type CutKey, type TagKey } from "@/shared/labels";
 import { CUT_FILTER_OPTIONS, filterProducts, filtersFromParams, isFiltered, paramsFromFilters, type ProductFilterState, type SortKey } from "@/shared/rules/product-filter";
 import type { ProductView } from "@/shared/types/catalogue";
 
@@ -13,7 +13,7 @@ import type { ProductView } from "@/shared/types/catalogue";
  * sorting all happen here in the browser, so they answer at once (D-099). The web address follows the filters so a
  * filtered view can be shared or reloaded; stock numbers are refreshed from the server about once a minute.
  */
-export default function ProductBrowser({ products, initial }: { products: ProductView[]; initial: ProductFilterState }) {
+export default function ProductBrowser({ products, initial, categories }: { products: ProductView[]; initial: ProductFilterState; categories: Array<{ key: string; label: string }> }) {
   const [f, setF] = useState<ProductFilterState>(initial);
   const shown = useMemo(() => filterProducts(products, f), [products, f]);
 
@@ -51,7 +51,7 @@ export default function ProductBrowser({ products, initial }: { products: Produc
         </div>
         <ul className="chips" aria-label="Category">
           <li><Link className={`chip${!f.category ? " on" : ""}`} href={chipHref(undefined)} aria-current={!f.category ? "true" : undefined} onClick={(e) => { e.preventDefault(); change({ category: undefined }); }}>All</Link></li>
-          {(Object.entries(CATEGORY_LABELS) as [CategoryKey, string][]).map(([k, v]) => (
+          {categories.map(({ key: k, label: v }) => (
             <li key={k}><Link className={`chip${f.category === k ? " on" : ""}`} href={chipHref(k)} aria-current={f.category === k ? "true" : undefined} onClick={(e) => { e.preventDefault(); change({ category: k }); }}>{v}</Link></li>
           ))}
         </ul>

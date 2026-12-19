@@ -1,6 +1,5 @@
 import { BatchActions, ReceiveForm } from "@/frontend/components/admin/StockForms";
 import { formatRupees, formatWeight } from "@/shared/format";
-import { CATEGORY_LABELS } from "@/shared/labels";
 import { STORE_TIME_ZONE } from "@/shared/rules/time";
 import type { AdminStockRow } from "@/shared/types/admin";
 
@@ -37,7 +36,7 @@ export default function AdminStockView({ rows, storeName, isDemo }: { rows: Admi
       {rows.map((r) => (
         <section key={r.productId} className="card pad stk" aria-labelledby={`p-${r.productId}`}>
           <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-            <h2 id={`p-${r.productId}`}>{r.name} <span className="muted" style={{ fontSize: 15, fontWeight: 400 }}>{CATEGORY_LABELS[r.category]}</span></h2>
+            <h2 id={`p-${r.productId}`}>{r.name} <span className="muted" style={{ fontSize: 15, fontWeight: 400 }}>{r.categoryName}</span></h2>
             <p>
               <b>{formatWeight(r.freeG)}</b> available · {formatWeight(r.reservedG)} reserved for orders · {formatWeight(r.onHandG)} in store
               {r.freeG > 0 ? <> · <span title="What customers see on the Catch Board: available stock after trimming, for the cut with the best yield.">board shows up to <b>{formatWeight(r.boardNetG)}</b></span></> : null}

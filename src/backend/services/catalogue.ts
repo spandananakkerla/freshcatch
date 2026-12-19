@@ -1,5 +1,6 @@
 import { prisma } from "@/backend/db/client";
-import type { CategoryKey, CutKey, TagKey } from "@/shared/labels";
+import { categoryLabel, type CategoryKey, type CutKey, type TagKey } from "@/shared/labels";
+import { categoryMap } from "@/backend/services/categories";
 import type { CutView, ProductFilters, ProductView, StockState } from "@/shared/types/catalogue";
 import { imageSet } from "@/shared/images";
 import { istToday } from "@/shared/rules/time";
@@ -28,9 +29,10 @@ async function loadProducts(store: StoreForStock | null, where: Record<string, u
     orderBy: { name: "asc" },
   });
   const template = (store?.dailyStockTemplate ?? {}) as Record<string, number>;
+  const cats = await categoryMap();
 
   return rows
-    .filter((p) => p.cuts.length > 0)
+    .filter((p) => p.cuts.length > 0 && cats.get(p.category)?.active !== false) // products of a switched-off category are not shown
     .map((p) => {
       const batches = "batches" in p && Array.isArray(p.batches) ? p.batches : [];
       const availableGrossG = batches.reduce((sum, b) => sum + Math.max(0, b.onHandG - b.reservedG), 0);
@@ -63,6 +65,7 @@ async function loadProducts(store: StoreForStock | null, where: Record<string, u
         slug: p.slug,
         name: p.name,
         category: p.category as CategoryKey,
+        categoryName: cats.get(p.category)?.name ?? categoryLabel(p.category),
         description: p.description,
         imageUrl: p.imageUrl,
         imageAlt: p.imageAlt,

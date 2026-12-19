@@ -9,7 +9,7 @@ import { getProductReviews } from "@/backend/services/reviews";
 import { aiRecipesEnabled, recipesForCuts } from "@/backend/services/recipes";
 import { getStoreChoice } from "@/backend/services/store";
 import { formatRupees } from "@/shared/format";
-import { CATEGORY_LABELS, cutLabel } from "@/shared/labels";
+import { cutLabel } from "@/shared/labels";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +43,7 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
     "@type": "Product",
     name: product.name,
     description: product.description,
-    category: CATEGORY_LABELS[product.category],
+    category: product.categoryName,
     ...(reviews.ratings.count > 0 ? { aggregateRating: { "@type": "AggregateRating", ratingValue: reviews.ratings.average, reviewCount: reviews.ratings.count, bestRating: 5, worstRating: 1 } } : {}),
     offers: product.cuts.map((c) => ({
       "@type": "Offer",

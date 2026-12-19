@@ -3,7 +3,8 @@ import { prisma } from "@/backend/db/client";
 import { AdminError } from "@/backend/services/admin/catalogue";
 import { audit } from "@/backend/services/admin/audit";
 import { allocateScheduledOrders, type Tx } from "@/backend/services/stock";
-import type { CategoryKey } from "@/shared/labels";
+import { categoryLabel, type CategoryKey } from "@/shared/labels";
+import { categoryMap } from "@/backend/services/categories";
 import { landingClockFor } from "@/shared/rules/landing-times";
 import { costOfGrams } from "@/shared/rules/cost";
 import { istToday } from "@/shared/rules/time";
@@ -24,6 +25,7 @@ export async function getStockOverview(storeId: number, showCost = false): Promi
     prisma.batch.findMany({ where: { darkStoreId: storeId, origin: { not: null } }, orderBy: { id: "desc" }, distinct: ["productId"], select: { productId: true, origin: true } }),
   ]);
   const template = (store.dailyStockTemplate ?? {}) as Record<string, number>;
+  const cats = await categoryMap(true);
   const demand = new Map<number, number>();
   for (const i of demandItems) demand.set(i.productCut.productId, (demand.get(i.productCut.productId) ?? 0) + i.reservedGrossG);
 
@@ -32,7 +34,7 @@ export async function getStockOverview(storeId: number, showCost = false): Promi
     const onHandG = mine.reduce((s, b) => s + b.onHandG, 0);
     const reservedG = mine.reduce((s, b) => s + b.reservedG, 0);
     return {
-      productId: p.id, name: p.name, category: p.category as CategoryKey, onHandG, reservedG, freeG: onHandG - reservedG,
+      productId: p.id, name: p.name, category: p.category as CategoryKey, categoryName: cats.get(p.category)?.name ?? categoryLabel(p.category), onHandG, reservedG, freeG: onHandG - reservedG,
       boardNetG: maxNetFromGross(Math.max(0, onHandG - reservedG), Math.max(1, ...p.cuts.map((c) => c.yieldPercent))), // same rule as the Catch Board
       usualLandingTime: landingClockFor(p), lastOrigin: lastOrigins.find((o) => o.productId === p.id)?.origin ?? null, tomorrowDemandG: demand.get(p.id) ?? 0, targetG: template[p.slug] ?? null,
       lastCostPerKgPaise: showCost ? ([...mine].reverse().find((b) => b.costPerKgPaise !== null && !b.costEstimated)?.costPerKgPaise ?? null) : null,
