@@ -66,6 +66,7 @@ export const can = (permissions: readonly string[], key: string): boolean => per
 export const PAGE_PERMISSION: Record<string, string | null> = {
   "/admin": null,
   "/admin/orders": "orders.view",
+  "/admin/packing": "orders.update",
   "/admin/support": "tickets.view",
   "/admin/reviews": "reviews.view",
   "/admin/customers": "customers.view",
