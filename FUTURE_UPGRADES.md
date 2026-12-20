@@ -87,3 +87,25 @@ Split approved in D-039. Full triage and reasoning: `design/scope-review.md`.
 - **Accessibility:** a rendered-page audit (colour contrast, keyboard order, zoom and reflow, touch targets) and a screen-reader pass; an automated axe check in the build.
 - **Jinn:** raw reply and guard reason in traces, trace retention, card-number scrubbing in stored chats, spam handling, emergency wording, offering the cooking box from recipe answers.
 - **Review summaries:** skip regeneration when reviews are unchanged, cap at the latest 50, keep the old summary when the AI fails.
+
+## Added 2026-12-19 (what is built, and what is next)
+
+Built today and waiting on `develop` (see `logs/2026-12-19/session-02_features-branches-and-staging.md`): roles and permissions, team safety, contact masking, review moderation, password reset with an Outbox, dashboard charts, packing board, payments and GST, traceability and wastage, purchase cost and margin, suppliers, receiving with a quality check, categories as records, purchase orders, supplier invoices, price history, reorder suggestions, pricing check and supplier scores.
+
+**Next, no money needed**
+- Notification centre inside the portal (low stock, failed payment, late order, overdue supplier invoice, new support ticket).
+- Admin two-factor login with an authenticator app (backup codes), an active-sessions list and "sign out everywhere".
+- Order exceptions queue (late, short weight, out of stock), substitutions and partial refunds, a slot calendar with holidays, stocktake, transfers between stores.
+- Saved filters, global search and bulk actions in the admin; a mobile-friendly admin layout.
+- Customer data export and deletion requests.
+- Coupons and promotions; customer segments and lifetime value; loyalty balance.
+- Price warning inside the product form; show short-weight credits to the customer; record the raw weight used when packing.
+- Category-specific cuts and recipes; receiving rules (temperature limits) as settings.
+- Seasonal forecast for reorder (festivals, weekdays, weather) instead of a 14-day average.
+- System health page (errors, slow pages, AI spend), maintenance mode, feature switches.
+
+**Needs money or an outside account**
+- A real email service (order emails, password reset, admin invitations), SMS or WhatsApp, a payment gateway, map and route services, a rider app with live tracking, paid hosting and longer backups, monitoring, cold-chain sensors, licensed photos, the FSSAI licence and a lawyer for the privacy policy.
+
+**Process**
+- A Neon backup branch before every production migration; a staging site on its own database (`design/staging.md`); close the old pull requests; delete the old US databases in the order in `DECISION_AUDIT_LOG.md` O-27.
